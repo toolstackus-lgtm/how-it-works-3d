@@ -147,7 +147,7 @@ controls.enableDamping = true; controls.enablePan = false; controls.minDistance 
 controls.target.set(-0.8, 0, 0);
 { const d = innerWidth < innerHeight ? 15 : 8; camera.position.set(-0.8 - 0.55 * d, 0.3 * d, 0.78 * d); controls.update(); }
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-const CAPS = [[0, 1.0, 'A hollow wall anchor, seen <b>through</b> the wall'], [1.0, 4.5, 'Turning the screw pulls the far end <b>toward</b> the wall'], [4.5, 7.6, 'The sleeve is squeezed and folds out into <b>legs</b>'], [7.6, 14, 'The legs <b>grip the wall from behind</b>']];
+const CAPS = [[0, 1.0, 'A hollow wall anchor, seen <b>through</b> the wall'], [1.0, 4.5, 'Turning the screw pulls the far end <b>toward</b> the wall'], [4.5, 7.6, 'The sleeve is squeezed and folds out into <b>legs</b>'], [7.6, 11, 'The legs <b>grip the wall from behind</b>'], [11, 14, '<b>When to use it:</b> drywall or other hollow walls, where there is no stud behind to screw into']];
 const cap = document.getElementById('cap');
 let t = 0, t1 = 14, loop = true, last = performance.now();
 document.getElementById('bGo').onclick = () => { t = 0.9; t1 = 9; loop = false; };
