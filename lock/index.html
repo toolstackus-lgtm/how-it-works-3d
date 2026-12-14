@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>How a door lock works · interactive 3D</title>
+<meta name="description" content="Free interactive 3D: see inside a pin tumbler door lock and why only the right key turns it.">
+<style>
+html,body{margin:0;height:100%;background:#05050c;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+canvas{display:block;touch-action:none}
+#top{position:fixed;top:0;left:0;right:0;padding:14px 16px;text-align:center;pointer-events:none;background:linear-gradient(#05050cdd,#05050c00)}
+#top h1{margin:0;font-size:20px;font-weight:800;letter-spacing:.2px}#top p{margin:4px 0 0;font-size:12px;opacity:.65}
+#cap{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;max-width:92%;padding:10px 16px;border-radius:14px;background:#000a;font-size:16px;font-weight:600;text-align:center;transition:opacity .3s}
+#cap b{color:#ffd21f}
+#bar{position:fixed;bottom:0;left:0;right:0;display:flex;gap:10px;justify-content:center;padding:14px 12px 22px;background:linear-gradient(#05050c00,#05050cee)}
+button{border:0;border-radius:999px;padding:12px 16px;font-size:15px;font-weight:700;color:#fff;background:#2b2a6e;cursor:pointer}
+button.ok{background:#1f7a46}button.bad{background:#8a2730}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px;opacity:.8}
+#foot{position:fixed;right:10px;bottom:4px;font-size:10px;opacity:.45}
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js","three/addons/":"../vendor/three/addons/"}}</script>
+</head><body>
+<div id="top"><h1>How a door lock works</h1><p>Drag to rotate · pinch to zoom</p></div>
+<div id="cap" style="opacity:0"></div>
+<div id="load">Loading 3D…</div>
+<div id="bar"><button class="ok" id="bOk">🔑 Right key</button><button class="bad" id="bBad">✖ Wrong key</button><button id="bAll">⟲ Replay</button></div>
+<div id="foot">Free · no login · made by ToolStack</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+let W = innerWidth, H = innerHeight;
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(W, H);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+// brand background: blue-violet glow on black
+{ const c = document.createElement('canvas'); c.width = 512; c.height = 910; const g = c.getContext('2d');
+  const r = g.createRadialGradient(256, 380, 20, 256, 455, 620);
+  r.addColorStop(0, '#2a2560'); r.addColorStop(0.45, '#120f2e'); r.addColorStop(1, '#030308');
+  g.fillStyle = r; g.fillRect(0, 0, 512, 910);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t; }
+
+const camera = new THREE.PerspectiveCamera(34, W / H, 0.1, 100);
+
+// machined-metal roughness texture (procedural brushed noise)
+function brushed(seed) {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = '#7a7a7a'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 4000; i++) { const v = 90 + rnd() * 90 | 0; g.fillStyle = `rgba(${v},${v},${v},0.35)`;
+    g.fillRect(rnd() * 512, rnd() * 512, 40 + rnd() * 160, 1); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); return t;
+}
+const rough = brushed(7);
+const M = (color, r, extra = {}) => new THREE.MeshPhysicalMaterial({ color, metalness: 1, roughness: r, roughnessMap: rough, envMapIntensity: 1.0, ...extra });
+const housingMat = M('#c99a3e', 0.26);
+const plugMat = M('#e3b453', 0.2);
+const keyPinMat = M('#e2b552', 0.25, { clearcoat: 0.3 });
+const driverMat = M('#c9ced6', 0.22);
+const springMat = M('#aab1bb', 0.3);
+const keyMat = M('#dcdad4', 0.2, { clearcoat: 0.5 });
+const backMat = M('#5a4215', 0.6);
+
+// ---------- geometry (units: plug radius = 1), true CSG cutaway ----------
+const PIN_X = [-2.2, -1.1, 0, 1.1, 2.2];
+const PIN_R = 0.155, PIN_Z = -0.2, CUT_Z = -0.2;
+const SHEAR = 0.98, CH_TOP = 2.6, CH_BOT = -0.15, KEY_LOW = -0.78, DRIVER_L = 0.62;
+const TIP_X = -2.95;
+const housingMat2 = housingMat; const cutFace = M('#ecc472', 0.3, { metalness: 0.9 }); const boreMat = M('#a07a30', 0.3);
+const MATS = { housing: housingMat, plug: plugMat, cut: cutFace, bore: boreMat };
+const plug = new THREE.Group(); scene.add(plug);
+{ const camMat = M('#d7dbe0', 0.22); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.3, 64).rotateZ(Math.PI / 2), camMat); c.position.set(-3.45, 0, 0); plug.add(c);
+  const lever = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.5, 0.5), camMat); lever.position.set(-3.45, -1.15, 0); lever.castShadow = true; plug.add(lever); }
+const shearMat = new THREE.MeshBasicMaterial({ color: '#ffd21f', transparent: true, opacity: 0, toneMapped: false });
+const shear = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.04, 0.02), shearMat); shear.position.set(0, SHEAR, CUT_Z + 0.2); scene.add(shear);
+const badMat = new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0, toneMapped: false });
+
+// pins
+const pinGeo = (L) => { const g = new THREE.CylinderGeometry(PIN_R, PIN_R, L, 40, 1); g.translate(0, L / 2, 0); return g; };
+function pointyPin(L) { // key pin with chamfered tip that rides the key
+  const pts = [new THREE.Vector2(0, 0), new THREE.Vector2(PIN_R * 0.45, 0), new THREE.Vector2(PIN_R, 0.09), new THREE.Vector2(PIN_R, L - 0.02), new THREE.Vector2(PIN_R - 0.02, L), new THREE.Vector2(0, L)];
+  return new THREE.LatheGeometry(pts, 40);
+}
+const CORRECT = [0.15, 0.42, 0.05, 0.33, 0.22];       // key height under each pin (correct key)
+const WRONG = [0.33, 0.1, 0.38, 0.05, 0.45];
+const keyPins = [], drivers = [], springs = [], bads = [];
+const springGeo = (() => {
+  const pts = []; const turns = 9;
+  for (let i = 0; i <= turns * 32; i++) { const a = i / 32 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * 0.12, i / (turns * 32), Math.sin(a) * 0.12)); }
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 400, 0.022, 8, false);
+})();
+PIN_X.forEach((x, i) => {
+  const L = SHEAR - CORRECT[i];
+  const kp = new THREE.Mesh(pointyPin(L), keyPinMat); kp.castShadow = true; kp.userData.L = L; keyPins.push(kp);
+  const dp = new THREE.Mesh(pinGeo(DRIVER_L), driverMat); dp.castShadow = true; drivers.push(dp); scene.add(dp);
+  const sp = new THREE.Mesh(springGeo, springMat); springs.push(sp); scene.add(sp);
+  const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 0.02), badMat.clone()); b.position.set(x, SHEAR, CUT_Z + 0.22); bads.push(b); scene.add(b);
+});
+const pinHolder = new THREE.Group(); plug.add(pinHolder); keyPins.forEach(k => pinHolder.add(k));
+
+// key: blade profile through cut heights
+function makeKey(cuts, mat) {
+  const s = new THREE.Shape();
+  const U = PIN_X.map(x => x - TIP_X);              // pin positions along blade from tip
+  const top = [];                                    // [u, y]
+  top.push([0, KEY_LOW + 0.18]); top.push([0.18, 0.5]);
+  U.forEach((u, i) => {
+    const prev = i ? U[i - 1] : 0;
+    if (i) top.push([(prev + u) / 2, 0.55]);
+    top.push([u - 0.07, cuts[i]]); top.push([u + 0.07, cuts[i]]);
+  });
+  top.push([U[4] + 0.45, 0.55]); top.push([6.4, 0.55]);
+  s.moveTo(0, KEY_LOW);
+  top.forEach(([u, y]) => s.lineTo(u, y));
+  s.lineTo(6.4, 0.75); s.lineTo(6.6, 0.95);                    // shoulder
+  // bow
+  s.lineTo(7.0, 1.6); s.absarc(8.4, 0.0, 1.65, Math.PI * 0.72, -Math.PI * 0.72, true);
+  s.lineTo(6.6, -1.1); s.lineTo(6.4, KEY_LOW); s.lineTo(0, KEY_LOW);
+  const hole = new THREE.Path(); hole.absarc(9.1, 0, 0.42, 0, Math.PI * 2, false); s.holes.push(hole);
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.18, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 3, curveSegments: 48 });
+  g.translate(0, 0, -0.29);
+  const m = new THREE.Mesh(g, mat); m.castShadow = true;
+  // profile sampler (local u -> blade top)
+  m.userData.h = (u) => { if (u < 0 || u > 6.4) return -9; for (let k = 0; k < top.length - 1; k++) { const [a, ya] = top[k], [b, yb] = top[k + 1]; if (u >= a && u <= b) return ya + (yb - ya) * (u - a) / (b - a || 1); } return -9; };
+  return m;
+}
+const keyOK = makeKey(CORRECT, keyMat); plug.add(keyOK);
+const keyBad = makeKey(WRONG, M('#cfd3d8', 0.18, { clearcoat: 0.6 })); plug.add(keyBad);
+
+// lights
+const key = new THREE.DirectionalLight('#fff3e0', 3.2); key.position.set(4, 7, 8); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 }); key.shadow.bias = -0.0005; scene.add(key);
+const rim = new THREE.DirectionalLight('#8a7dff', 1.6); rim.position.set(-6, 3, -4); scene.add(rim);
+scene.add(new THREE.AmbientLight('#404060', 0.3));
+
+// ---------- animation ----------
+const ease = (t) => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t);
+const seg = (t, a, b) => ease((t - a) / (b - a));
+const lerp = (a, b, k) => a + (b - a) * k;
+const DUR = 14;
+
+function pose(t) {
+  // key positions: tip x (outside = larger)
+  // correct key: in 0.0-2.6, turn 3.4-4.6, back 5.6-6.2, out 6.2-6.9
+  // wrong key: in 7.3-9.2, jam 9.5-10.6, then hero orbit
+  const okIn = seg(t, 0, 2.6), okOut = seg(t, 6.2, 6.9);
+  const okTip = lerp(lerp(TIP_X + 4.4, TIP_X, okIn), TIP_X + 9.5, okOut);
+  const badIn = seg(t, 7.3, 9.2);
+  const badTip = t < 7.0 ? 99 : lerp(TIP_X + 9.5, TIP_X, badIn);
+  const turn = (seg(t, 3.4, 4.6) - seg(t, 5.4, 6.1)) * (-Math.PI / 2);
+  let jam = 0; if (t > 9.5 && t < 10.9) jam = -0.13 * Math.sin((t - 9.5) * 22) * (1 - (t - 9.5) / 1.4);
+  const useBad = t >= 7.0;
+  keyOK.visible = !useBad; keyBad.visible = useBad;
+  const activeKey = useBad ? keyBad : keyOK, tip = useBad ? badTip : okTip;
+  activeKey.position.x = tip;
+  plug.rotation.x = useBad ? jam : turn;
+
+  PIN_X.forEach((x, i) => {
+    const kp = keyPins[i], L = kp.userData.L;
+    const under = activeKey.userData.h(x - tip);
+    // spring is slightly springy: tiny lag not needed for clean look
+    const bottom = Math.max(CH_BOT, under);
+    kp.position.set(x, bottom, PIN_Z);
+    // driver: sits on key pin while plug not turned; stays in housing when turned
+    const kTop = bottom + L;
+    let dBottom = kTop;
+    if (!useBad && turn !== 0) dBottom = SHEAR;
+    if (useBad) dBottom = Math.max(kTop, SHEAR - 0.001 > kTop ? kTop : kTop);
+    drivers[i].position.set(x, dBottom, PIN_Z);
+    const sp = springs[i], s0 = dBottom + DRIVER_L, len = CH_TOP - s0;
+    sp.position.set(x, s0, PIN_Z); sp.scale.set(1, Math.max(len, 0.05), 1);
+    // wrong-key markers: show the gap/overlap at the shear line
+    bads[i].material.opacity = useBad ? seg(t, 9.25, 9.5) * (Math.abs(kTop - SHEAR) > 0.03 ? 1 : 0) * (1 - seg(t, 12.6, 13.2)) : 0;
+  });
+  shearMat.opacity = (seg(t, 2.6, 2.9) - seg(t, 6.0, 6.3)) * 0.95 + (useBad ? seg(t, 9.2, 9.4) * 0.35 * (1 - seg(t, 12.6, 13.2)) : 0);
+
+}
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.enablePan = false; controls.minDistance = 7; controls.maxDistance = 30;
+controls.target.set(0.2, 0.7, -0.3);
+function fit() { W = innerWidth; H = innerHeight; camera.aspect = W / H; camera.updateProjectionMatrix(); renderer.setSize(W, H);
+  const d = W < H ? 21 : 13; camera.position.set(controls.target.x + 0.62 * d, controls.target.y + 0.3 * d, controls.target.z + 0.78 * d); controls.update(); }
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+const CAPS = [[0, 2.6, 'The key pushes each <b>split pin</b> up'], [2.6, 3.4, 'Every split lands on one line: the <b>shear line</b>'], [3.4, 6.2, 'Nothing crosses the line, so the core <b>turns</b>'], [6.2, 7.2, ''],
+  [7.2, 9.3, 'A wrong key lifts the pins to the wrong heights'], [9.3, 14, 'Pins cross the line and <b>block</b> the core']];
+const cap = document.getElementById('cap');
+let t = 0, t1 = DUR, loop = true, last = performance.now();
+const play = (a, b, l) => { t = a; t1 = b; loop = l; };
+document.getElementById('bOk').onclick = () => play(0, 6.2, false);
+document.getElementById('bBad').onclick = () => play(7.0, 12.4, false);
+document.getElementById('bAll').onclick = () => play(0, DUR, true);
+const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+loader.load('lock.glb', (g) => {
+  g.scene.traverse(o => { if (o.isMesh) { o.material = MATS[o.material.name] || housingMat; o.castShadow = o.receiveShadow = true; } });
+  const meshes = []; g.scene.traverse(o => { if (o.isMesh) meshes.push(o); });
+  for (const m of meshes) { const target = (m.name.startsWith('plug') || (m.parent && m.parent.name.startsWith('plug'))) ? plug : scene; m.updateWorldMatrix(true, false); const w = m.matrixWorld.clone(); target.add(m); m.matrix.copy(w); m.matrix.decompose(m.position, m.quaternion, m.scale); }
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.03).texture;
+  document.getElementById('load').remove(); fit();
+  (function frame(now) {
+    const dt = Math.min((now - last) / 1000, 0.05); last = now;
+    t += dt; if (t >= t1) t = loop ? 0 : t1;
+    pose(t);
+    const c = CAPS.find(([a, b]) => t >= a && t < b); cap.innerHTML = c ? c[2] : ''; cap.style.opacity = c && c[2] ? 1 : 0;
+    controls.update(); renderer.render(scene, camera); requestAnimationFrame(frame);
+  })(performance.now());
+});
+</script></body></html>
