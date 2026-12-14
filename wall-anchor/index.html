@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>How a hollow wall anchor works · interactive 3D</title><meta name="description" content="Free interactive 3D: see what happens behind the wall when you tighten a hollow wall anchor.">
+<style>
+html,body{margin:0;height:100%;background:#05050c;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+canvas{display:block;touch-action:none}
+#top{position:fixed;top:0;left:0;right:0;padding:14px 16px;text-align:center;pointer-events:none;background:linear-gradient(#05050cdd,#05050c00)}
+#top h1{margin:0;font-size:20px;font-weight:800}#top p{margin:4px 0 0;font-size:12px;opacity:.65}
+#cap{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;max-width:92%;padding:10px 16px;border-radius:14px;background:#000a;font-size:16px;font-weight:600;text-align:center;transition:opacity .3s}
+#cap b{color:#ffd21f}
+#bar{position:fixed;bottom:0;left:0;right:0;display:flex;gap:10px;justify-content:center;padding:14px 12px 22px;background:linear-gradient(#05050c00,#05050cee)}
+button{border:0;border-radius:999px;padding:12px 16px;font-size:15px;font-weight:700;color:#fff;background:#2b2a6e;cursor:pointer}
+button.ok{background:#1f7a46}
+#foot{position:fixed;right:10px;bottom:4px;font-size:10px;opacity:.45}
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js","three/addons/":"../vendor/three/addons/","three-bvh-csg":"../vendor/three-bvh-csg/index.module.js","three-mesh-bvh":"../vendor/three-mesh-bvh/index.module.js"}}</script>
+</head><body>
+<div id="top"><h1>How a hollow wall anchor works</h1><p>Drag to rotate · pinch to zoom</p></div>
+<div id="cap" style="opacity:0"></div>
+<div id="bar"><button class="ok" id="bGo">🔩 Tighten</button><button id="bAll">⟲ Replay</button></div>
+<div id="foot">Free · no login · made by ToolStack</div>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Brush, Evaluator, ADDITION, SUBTRACTION } from 'three-bvh-csg';
+
+const q = new URLSearchParams(location.search);
+const W = innerWidth, H = innerHeight;
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(W, H);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+{ const c = document.createElement('canvas'); c.width = 512; c.height = 910; const g = c.getContext('2d');
+  const r = g.createRadialGradient(256, 380, 20, 256, 455, 620);
+  r.addColorStop(0, '#2a2560'); r.addColorStop(0.45, '#120f2e'); r.addColorStop(1, '#030308');
+  g.fillStyle = r; g.fillRect(0, 0, 512, 910);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t; }
+const camera = new THREE.PerspectiveCamera(34, W / H, 0.05, 100);
+
+function noiseTex(seed, base, spread, streak) {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = base; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 9000; i++) { const v = 128 + (rnd() - 0.5) * spread | 0; g.fillStyle = `rgba(${v},${v},${v},0.25)`;
+    if (streak) g.fillRect(rnd() * 512, rnd() * 512, 30 + rnd() * 120, 1); else g.fillRect(rnd() * 512, rnd() * 512, 2 + rnd() * 3, 2 + rnd() * 3); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+const brushed = noiseTex(7, '#7a7a7a', 120, true); brushed.repeat.set(2, 2);
+const grain = noiseTex(11, '#808080', 160, false); grain.repeat.set(3, 3);
+const metal = (color, r) => new THREE.MeshPhysicalMaterial({ color, metalness: 1, roughness: r, roughnessMap: brushed, clearcoat: 0.3 });
+const zinc = metal('#d3d8de', 0.22), zincDark = metal('#aeb6c0', 0.3);
+const gypsum = new THREE.MeshStandardMaterial({ color: '#efeee8', roughness: 0.95, metalness: 0, bumpMap: grain, bumpScale: 2.5 });
+const paperFront = new THREE.MeshStandardMaterial({ color: '#f4f3ef', roughness: 0.85 });
+const paperBack = new THREE.MeshStandardMaterial({ color: '#c9b48e', roughness: 0.9 });
+const cutGyp = new THREE.MeshStandardMaterial({ color: '#f7f6f1', roughness: 1, bumpMap: grain, bumpScale: 4 });
+
+// ---------- wall (x = 0 front face, x = -T back face), cut at z = 0 ----------
+const T = 0.5, HOLE = 0.215, XB = -T;
+const ev = new Evaluator(); ev.useGroups = true;
+const bx = (x0, x1, y0, y1, z0, z1, m) => { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); return new Brush(g, m); };
+const cylX = (r, x0, x1, m, seg = 96) => { const g = new THREE.CylinderGeometry(r, r, x1 - x0, seg, 1); g.rotateZ(Math.PI / 2); g.translate((x0 + x1) / 2, 0, 0); return new Brush(g, m); };
+let wall = bx(-T + 0.025, -0.025, -4, 4, -4, 4, gypsum);
+wall = ev.evaluate(wall, bx(-0.025, 0, -4, 4, -4, 4, paperFront), ADDITION);
+wall = ev.evaluate(wall, bx(-T, -T + 0.025, -4, 4, -4, 4, paperBack), ADDITION);
+wall = ev.evaluate(wall, cylX(HOLE, -1, 1, cutGyp), SUBTRACTION);
+wall = ev.evaluate(wall, bx(-2, 2, -5, 5, 0, 5, cutGyp), SUBTRACTION);
+wall.castShadow = wall.receiveShadow = true; scene.add(wall);
+
+// ---------- anchor ----------
+const lathe = (pts, m, seg = 96) => { const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg); g.rotateZ(Math.PI / 2); return new THREE.Mesh(g, m); };
+// lathe axis = y before rotateZ(+90deg) -> maps +y to -x. So y = distance going INTO the wall.
+const flange = lathe([[0, -0.07], [0.46, -0.07], [0.48, -0.05], [0.48, 0.0], [0.2, 0.0], [0.2, -0.07]], zinc); scene.add(flange);
+const collar = lathe([[0.2, 0], [0.2, T + 0.08], [0.17, T + 0.08], [0.17, 0]], zinc); scene.add(collar);
+// screw (spins about x)
+const screw = new THREE.Group(); scene.add(screw);
+screw.add(lathe([[0, -0.3], [0.18, -0.29], [0.3, -0.22], [0.36, -0.12], [0.37, -0.07], [0, -0.07]], zinc));
+{ const slot = new THREE.MeshStandardMaterial({ color: '#2a2d33', roughness: 0.6, metalness: 0.5 });
+  const a = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.44, 0.08), slot); a.position.x = 0.29; screw.add(a);
+  const b = a.clone(); b.scale.set(1, 0.18, 5.5); screw.add(b); }
+const SHAFT_END = 2.9;
+screw.add(lathe([[0, -0.07], [0.105, -0.07], [0.105, SHAFT_END - 0.05], [0.07, SHAFT_END], [0, SHAFT_END]], zincDark, 48));
+{ const pts = []; const turns = 30, n = turns * 24;
+  for (let i = 0; i <= n; i++) { const a = i / 24 * Math.PI * 2, u = i / n; pts.push(new THREE.Vector3(-(0.05 + u * (SHAFT_END - 0.15)), Math.cos(a) * 0.112, Math.sin(a) * 0.112)); }
+  const th = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n * 2, 0.022, 6, false), zincDark); screw.add(th); }
+screw.traverse(o => { if (o.isMesh) o.castShadow = true; });
+// nut / cone (moves toward the wall)
+const nut = lathe([[0.1, 0], [0.21, 0], [0.21, 0.28], [0.14, 0.42], [0.1, 0.42]], zinc); scene.add(nut);
+// legs: 4 strips, each two plates hinged in the middle
+const N = 4, LEG_W = 0.2, LEG_T = 0.04, R0 = 0.19;
+const X_A = -(T + 0.08);            // legs start just behind the wall
+const L_FREE = 1.7;                 // strip length
+const legs = [];
+for (let i = 0; i < N; i++) {
+  const a = new THREE.Mesh(new THREE.BoxGeometry(1, LEG_W, LEG_T), zinc), b = a.clone();
+  a.matrixAutoUpdate = b.matrixAutoUpdate = false; a.castShadow = b.castShadow = true; scene.add(a, b);
+  const knee = new THREE.Mesh(new THREE.CylinderGeometry(LEG_T * 0.6, LEG_T * 0.6, LEG_W, 16), zinc); knee.matrixAutoUpdate = false; scene.add(knee);
+  legs.push({ a, b, knee, phi: Math.PI / 4 + i * Math.PI / 2 });
+}
+function plate(m, p0, p1, tang, len) {
+  const dir = p1.clone().sub(p0).normalize(); const nrm = new THREE.Vector3().crossVectors(dir, tang).normalize();
+  const t2 = new THREE.Vector3().crossVectors(nrm, dir);
+  m.matrix.makeBasis(dir, t2, nrm).scale(new THREE.Vector3(len, 1, 1)).setPosition(p0.clone().add(p1).multiplyScalar(0.5));
+}
+// clamp highlight ring (brand yellow) behind the wall
+const glow = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.025, 12, 96), new THREE.MeshBasicMaterial({ color: '#ffd21f', transparent: true, opacity: 0, toneMapped: false }));
+glow.rotation.y = Math.PI / 2; glow.position.x = XB - 0.12; scene.add(glow);
+
+const key = new THREE.DirectionalLight('#fff3e0', 2.6); key.position.set(6, 6, 7); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 }); key.shadow.bias = -0.0005; scene.add(key);
+const back = new THREE.DirectionalLight('#fff', 1.6); back.position.set(-7, 4, 5); scene.add(back);
+const rim = new THREE.DirectionalLight('#8a7dff', 1.2); rim.position.set(-3, -2, -6); scene.add(rim);
+
+// ---------- animation ----------
+const ease = (t) => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t);
+const seg = (t, a, b) => ease((t - a) / (b - a));
+const lerp = (a, b, k) => a + (b - a) * k;
+const DUR = 14;
+function pose(t, cam = true) {
+  const k = ease(Math.min(Math.max((t - 1.0) / 6.6, 0), 1));    // tighten progress
+  const D = lerp(L_FREE, 0.2, k);                               // distance between leg ends
+  const xN = X_A - D;
+  nut.position.x = xN;
+  screw.rotation.x = -(t < 1 ? t * 2 : 2 + (t - 1) * 9 * (1 - seg(t, 7.3, 7.9))) ;
+  const h = Math.sqrt(Math.max((L_FREE / 2) ** 2 - (D / 2) ** 2, 0));
+  for (const L of legs) {
+    const e = new THREE.Vector3(0, Math.cos(L.phi), Math.sin(L.phi)), tang = new THREE.Vector3(0, -Math.sin(L.phi), Math.cos(L.phi));
+    const p0 = new THREE.Vector3(X_A, 0, 0).addScaledVector(e, R0), p1 = new THREE.Vector3(xN, 0, 0).addScaledVector(e, R0);
+    const m = new THREE.Vector3((X_A + xN) / 2, 0, 0).addScaledVector(e, R0 + h);
+    plate(L.a, p0, m, tang, L_FREE / 2); plate(L.b, m, p1, tang, L_FREE / 2);
+    L.knee.matrix.makeBasis(e, tang, new THREE.Vector3().crossVectors(e, tang)).setPosition(m);
+    L.knee.matrix.makeBasis(new THREE.Vector3(1, 0, 0), tang, new THREE.Vector3().crossVectors(new THREE.Vector3(1, 0, 0), tang)).setPosition(m);
+  }
+  glow.material.opacity = (seg(t, 7.6, 8.0) - seg(t, 10.8, 11.2)) * 0.95;
+  glow.scale.setScalar(lerp(0.9, 1.05, seg(t, 7.6, 8.4)));
+  if (!cam) return;
+  // camera: front-angled opener -> swing behind the wall -> hero
+  const th = lerp(0.85, -1.05, seg(t, 0.8, 5.0)) + 0.25 * seg(t, 7.5, 14);
+  const d = lerp(7.2, 8.6, seg(t, 0.8, 5.0)) - 1.2 * seg(t, 5.5, 7.5) + 2.2 * seg(t, 9.5, 14);
+  const tgt = new THREE.Vector3(lerp(-0.2, -1.0, seg(t, 0.8, 5.0)), 0, lerp(-0.4, 0.1, seg(t, 0.8, 5.0)));
+  camera.position.set(tgt.x + Math.sin(th) * d, tgt.y + d * 0.32, tgt.z + Math.cos(th) * d);
+  camera.lookAt(tgt);
+}
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.enablePan = false; controls.minDistance = 4; controls.maxDistance = 26;
+controls.target.set(-0.8, 0, 0);
+{ const d = innerWidth < innerHeight ? 15 : 8; camera.position.set(-0.8 - 0.55 * d, 0.3 * d, 0.78 * d); controls.update(); }
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+const CAPS = [[0, 1.0, 'A hollow wall anchor, seen <b>through</b> the wall'], [1.0, 4.5, 'Turning the screw pulls the far end <b>toward</b> the wall'], [4.5, 7.6, 'The sleeve is squeezed and folds out into <b>legs</b>'], [7.6, 14, 'The legs <b>grip the wall from behind</b>']];
+const cap = document.getElementById('cap');
+let t = 0, t1 = 14, loop = true, last = performance.now();
+document.getElementById('bGo').onclick = () => { t = 0.9; t1 = 9; loop = false; };
+document.getElementById('bAll').onclick = () => { t = 0; t1 = 14; loop = true; };
+{ const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.03).texture;
+  (function frame(now) { const dt = Math.min((now - last) / 1000, 0.05); last = now; t += dt; if (t >= t1) t = loop ? 0 : t1;
+    pose(t, false); const c = CAPS.find(([a, b]) => t >= a && t < b); cap.innerHTML = c ? c[2] : ''; cap.style.opacity = c ? 1 : 0;
+    controls.update(); renderer.render(scene, camera); requestAnimationFrame(frame); })(performance.now()); }
+</script></body></html>
