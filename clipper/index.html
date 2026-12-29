@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Inside a hair clipper, in 3D</title>
+<meta name="description" content="Interactive 3D cutaway of a hair clipper: see the blades slide side to side, the magnet and spring that drive them, a rotary motor with an eccentric pin, a guard comb, and why dry or dull blades pull hair. Free, no login.">
+<style>
+  :root{--bg:#05070A;--panel:#11161D;--line:#242c37;--muted:#A7B0BC;--yel:#FFD21F;--cy:#35D6FF;--red:#FF6B6B}
+  html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 45%,#151b24 0%,#090c11 55%,#05070A 100%);overflow:hidden;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff}
+  canvas{display:block;touch-action:none}
+  #info{position:fixed;top:0;left:0;right:0;padding:calc(12px + env(safe-area-inset-top)) 16px 16px;background:linear-gradient(rgba(5,7,10,.97) 82%,rgba(5,7,10,0));pointer-events:none}
+  #info h1{font:800 20px/1.2 Inter,system-ui,sans-serif;margin:0 0 4px}
+  #info p{font:400 14px/1.42 Inter,system-ui,sans-serif;margin:0;color:#e4e7ec}
+  #info small{display:block;margin-top:6px;color:var(--muted);font-size:11px;line-height:1.35}
+  #ui{position:fixed;left:0;right:0;bottom:0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(rgba(5,7,10,0),rgba(5,7,10,.95) 20%);display:flex;flex-direction:column;gap:8px}
+  .row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+  button{font:600 14px Inter,system-ui,sans-serif;color:#fff;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 13px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  button.on{background:var(--yel);color:#05070A;border-color:var(--yel)}
+  button.act{color:var(--cy);border-color:rgba(53,214,255,.45)}
+  button.act.on{background:var(--cy);color:#05070A;border-color:var(--cy)}
+  .sl{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+  label{font:500 12px Inter,system-ui,sans-serif;color:var(--muted);display:flex;align-items:center;gap:8px}
+  input[type=range]{width:112px;accent-color:var(--yel)}
+  .lb{position:fixed;left:0;top:0;transform:translate(-50%,0);pointer-events:none;text-align:center;font:800 14px/1.1 Inter,system-ui,sans-serif;padding:6px 11px;border-radius:10px;background:rgba(5,7,10,.86);border:1.5px solid;white-space:nowrap;display:none;letter-spacing:.4px}
+  .lb small{display:block;margin-top:3px;font:600 11px Inter,system-ui,sans-serif;color:#e4e7ec;letter-spacing:0}
+  @media(max-width:520px){.lb{font-size:11px;padding:4px 7px;border-radius:8px}.lb small{font-size:9px;margin-top:2px}.lb:nth-of-type(2){transform:translate(-50%,40px)}}
+  @media(min-width:801px){
+    #info{right:auto;width:300px;top:20px;left:20px;padding:18px 20px;background:rgba(17,22,29,.93);border:1px solid var(--line);border-radius:16px}
+    #info h1{font-size:24px;margin-bottom:8px}#info p{font-size:15px}#info small{font-size:12px}
+    #ui{left:auto;right:20px;top:20px;bottom:auto;width:238px;padding:16px;background:rgba(17,22,29,.93);border:1px solid var(--line);border-radius:16px;gap:12px}
+    #ui .row{justify-content:flex-start}#ui .row button{flex:1 1 auto}
+    .sl{flex-direction:column;gap:10px}label{justify-content:space-between}input[type=range]{width:130px}
+    .hd{display:block !important;font:700 11px Inter,system-ui,sans-serif;color:var(--muted);letter-spacing:.8px;text-transform:uppercase;margin-bottom:-4px}
+    .lb{font-size:16px}.lb small{font-size:12px}
+  }
+  .hd{display:none}
+  body.render #ui,body.render #info{display:none}
+  #cap{position:fixed;left:0;right:0;top:240px;text-align:center;display:none;pointer-events:none}
+  #cap div{display:flex;flex-direction:column;align-items:center;gap:8px}
+  #cap span{display:inline-block;font:800 50px/1.15 Inter,sans-serif;letter-spacing:-0.3px;padding:8px 22px;border-radius:16px;background:rgba(10,12,20,.88);text-transform:uppercase}
+  #cap b{color:#FFD43B}
+  #end{position:fixed;left:70px;right:70px;top:230px;display:none;pointer-events:none;background:#fff;border-radius:34px;padding:26px 30px;align-items:center;gap:26px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+  #end img{width:120px;height:120px;border-radius:50%}
+  #end .f{display:inline-block;font:800 40px Inter,sans-serif;color:#fff;padding:8px 22px;border-radius:14px;background:linear-gradient(90deg,#0282FD,#7537FC)}
+  #end .s{margin-top:10px;font:800 36px/1.15 Inter,sans-serif;color:#111;text-transform:uppercase}
+  body.render .lb{font-size:36px;padding:10px 22px;border-radius:16px;border-width:3px}
+  body.render .lb small{font-size:28px;margin-top:6px}
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js","three/addons/":"../vendor/three/addons/"}}</script>
+</head>
+<body>
+<div id="info"><h1>Inside a hair clipper</h1><p id="ptxt">Loading the 3D model...</p><small id="psrc"></small></div>
+<div id="ui">
+  <span class="hd">See</span>
+  <div class="row" id="steps">
+    <button data-s="cut">Cut</button><button data-s="slow">Slow motion</button><button data-s="magnet">Magnet</button><button data-s="rotary">Rotary motor</button><button data-s="compare">Compare blades</button>
+  </div>
+  <span class="hd">Try</span>
+  <div class="row"><button id="oil" class="act">Oil the blades</button><button id="guard" class="act">Guard comb</button><button id="power">Turn off</button></div>
+  <div class="sl"><label>Cut open <input id="cut" type="range" min="0" max="1" step="0.01" value="1"></label><label>Pull apart <input id="exp" type="range" min="0" max="1" step="0.01" value="0"></label></div>
+</div>
+<div id="labels"><div class="lb"></div><div class="lb"></div><div class="lb"></div></div>
+<div id="cap"><div id="capt"></div></div>
+<div id="end"><img src="avatar.png" alt=""><div><div class="f">+ FOLLOW</div><div class="s">for more machines<br>opened up</div></div></div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const RENDER = new URLSearchParams(location.search).has('render');
+if (RENDER) document.body.classList.add('render');
+const W = RENDER ? 1080 : innerWidth, H = RENDER ? 1920 : innerHeight;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: RENDER, stencil: true });
+renderer.setPixelRatio(RENDER ? 1 : Math.min(devicePixelRatio, 2));
+renderer.setSize(W, H);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.localClippingEnabled = true;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+
+let _rs = 20261230; const rnd = () => { _rs = (Math.imul(_rs, 1664525) + 1013904223) >>> 0; return _rs / 4294967296; };
+const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+const seg = (t, a, b) => ease((t - a) / (b - a));
+const frac = x => ((x % 1) + 1) % 1;
+const mesh = (g, m) => new THREE.Mesh(g, m);
+function canvasTex(w, h, draw, srgb) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h); const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }
+
+const scene = new THREE.Scene();
+scene.background = canvasTex(512, 512, (g) => { const gr = g.createRadialGradient(256, 236, 8, 256, 256, 300); gr.addColorStop(0, '#161c26'); gr.addColorStop(0.5, '#0a0d13'); gr.addColorStop(1, '#05070A'); g.fillStyle = gr; g.fillRect(0, 0, 512, 512); }, true);
+const pmrem = new THREE.PMREMGenerator(renderer);
+{ // studio environment: dark room with long softbox strips, for crisp reflections on metal
+  const s = new THREE.Scene();
+  s.add(mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.MeshBasicMaterial({ color: 0x07090d, side: THREE.BackSide })));
+  const P = (w, h, pos, col, k) => { const m = mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(...pos); m.lookAt(0, 0, 0); s.add(m); };
+  P(6, 3.4, [3, 6, 6], 0xffffff, 3.2);
+  P(0.55, 10, [-7, 1, 2.5], 0xffffff, 6.5);
+  P(0.45, 10, [6.5, 0.5, -4], 0xdfe8ff, 5);
+  P(10, 0.45, [0, 7, -3], 0xffffff, 4.5);
+  P(7, 3, [0, -6, 3], 0x3a3028, 0.5);
+  P(3, 3, [-4, 3, 7], 0xbcd7ff, 1.3);
+  P(0.35, 6, [2.5, 2, 8], 0xffffff, 5);
+  P(10, 6, [0, 1.2, 9.5], 0xe8eef8, 0.9);
+  P(5, 8, [-8, -1, 6], 0xffffff, 0.35);
+  scene.environment = pmrem.fromScene(s, 0.0).texture;
+}
+scene.environmentIntensity = 0.9;
+const roomEnv = pmrem.fromScene(new RoomEnvironment(), 0.035).texture; // bright, even reflections for blades and screws
+
+const camera = new THREE.PerspectiveCamera(30, W / H, 0.002, 5);
+camera.position.set(0.2, 0.13, 0.42);
+
+const key = new THREE.DirectionalLight(0xffffff, 2.1); key.position.set(0.5, 0.9, 0.7); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -0.16, right: 0.16, top: 0.36, bottom: -0.12, near: 0.2, far: 2.5 }); key.shadow.bias = -0.0003; key.shadow.normalBias = 0.0002;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xcfe0ff, 0.9); rim.position.set(-0.8, 0.5, -0.6); scene.add(rim);
+const rim2 = new THREE.DirectionalLight(0x9fd8ff, 0.55); rim2.position.set(0.7, 0.1, -0.8); scene.add(rim2);
+scene.add(new THREE.HemisphereLight(0xa8b8d8, 0x0a0a0a, 0.25));
+const fill = new THREE.DirectionalLight(0xffffff, 0.45); fill.position.set(-0.3, 0.25, 1); scene.add(fill);
+const inLight = new THREE.PointLight(0xfff1df, 0, 0, 2); inLight.position.set(0.014, 0.095, 0.035); scene.add(inLight);
+
+// ---------- textures ----------
+const brushTex = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#868686'; g.fillRect(0, 0, w, h); for (let i = 0; i < 3200; i++) { const y = rnd() * h, v = 95 + rnd() * 100 | 0; g.fillStyle = `rgba(${v},${v},${v},${0.18 + rnd() * 0.4})`; g.fillRect(0, y, w, 0.5 + rnd() * 1.3); } });
+brushTex.repeat.set(70, 70);
+const knurlTex = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#7a7a7a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { const v = rnd() < 0.5 ? 40 : 200; g.fillStyle = `rgba(${v},${v},${v},0.5)`; g.beginPath(); g.arc(rnd() * w, rnd() * h, 0.8 + rnd() * 1.6, 0, 7); g.fill(); } });
+knurlTex.repeat.set(260, 260);
+const wireTex = canvasTex(64, 512, (g, w, h) => { for (let y = 0; y < h; y += 4) { const gr = g.createLinearGradient(0, y, 0, y + 4); gr.addColorStop(0, '#3a1a08'); gr.addColorStop(0.5, '#ffffff'); gr.addColorStop(1, '#3a1a08'); g.fillStyle = gr; g.fillRect(0, y, w, 4); } });
+
+// ---------- materials ----------
+const cutPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 1);
+const CLIP = [cutPlane];
+const gripPlanes = [cutPlane, new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.014), new THREE.Plane(new THREE.Vector3(0, -1, 0), 0.09), new THREE.Plane(new THREE.Vector3(0, 0, 1), 0.006)];
+const Phys = o => new THREE.MeshPhysicalMaterial(o), Std = o => new THREE.MeshStandardMaterial(o);
+const M = {
+  body: Phys({ color: 0x23262d, roughness: 0.36, metalness: 0.05, clearcoat: 0.6, clearcoatRoughness: 0.2, envMapIntensity: 0.75, clippingPlanes: CLIP }),
+  grip: Std({ color: 0x121317, roughness: 0.88, bumpMap: knurlTex, bumpScale: 1.2, side: THREE.DoubleSide, clippingPlanes: gripPlanes }),
+  accent: Phys({ color: 0xffd21f, roughness: 0.35, metalness: 0.1, clearcoat: 1, clippingPlanes: CLIP }),
+  liner: Std({ color: 0x2b2f37, roughness: 0.85, side: THREE.BackSide, clippingPlanes: CLIP }),
+  inner: Std({ color: 0x2f333c, roughness: 0.8 }),
+  inner2: Std({ color: 0x33373f, roughness: 0.6 }),
+  steel: Phys({ color: 0xbfc6cf, roughness: 0.55, metalness: 1, roughnessMap: brushTex, anisotropy: 0.6 }),
+  zinc: Phys({ color: 0xcfd6de, roughness: 0.5, metalness: 1, roughnessMap: brushTex, anisotropy: 0.5, envMapIntensity: 1.1 }),
+  chrome: Std({ color: 0xe2e6ec, roughness: 0.1, metalness: 1, side: THREE.DoubleSide }),
+  screw: Std({ color: 0xd2d7de, roughness: 0.3, metalness: 1, side: THREE.DoubleSide }),
+  dark: Std({ color: 0x0c0d10, roughness: 0.8 }),
+  copper: Phys({ color: 0xe08a4a, roughness: 0.28, metalness: 1, map: wireTex, bumpMap: wireTex, bumpScale: 0.8, emissive: 0xff6a1a, emissiveIntensity: 0, envMapIntensity: 1.1 }),
+  lamA: Std({ color: 0xb0b6bf, roughness: 0.32, metalness: 0.9 }),
+  lamB: Std({ color: 0x8a909a, roughness: 0.38, metalness: 0.9 }),
+  bobbin: Phys({ color: 0x1c1e24, roughness: 0.32, clearcoat: 0.7 }),
+  tape: Phys({ color: 0xf0a92e, roughness: 0.3, metalness: 0, clearcoat: 0.9, transparent: true, opacity: 0.62, depthWrite: false }),
+  nylon: Std({ color: 0xe9e4d6, roughness: 0.45 }),
+  brass: Std({ color: 0xd8b05a, roughness: 0.26, metalness: 1 }),
+  wireA: Std({ color: 0x2f6fe0, roughness: 0.42 }), wireB: Std({ color: 0xb05a24, roughness: 0.42 }),
+  rubber: Std({ color: 0x1b1c21, roughness: 0.75 }),
+  hair: Std({ color: 0x4a3122, roughness: 0.38, metalness: 0, envMapIntensity: 1.2 }),
+  gunk: Std({ color: 0x5c4b3a, roughness: 0.95 }),
+  field: new THREE.MeshBasicMaterial({ color: 0x35d6ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+  glow: new THREE.MeshBasicMaterial({ color: 0x35d6ff, clippingPlanes: CLIP }),
+  bead: Phys({ color: 0xffc95a, roughness: 0.02, metalness: 0, transparent: true, opacity: 0.34, ior: 1.47, clearcoat: 1, clearcoatRoughness: 0, specularIntensity: 1, envMapIntensity: 3.2, depthWrite: false }),
+  drop: Phys({ color: 0xffe7a6, roughness: 0.02, metalness: 0, transparent: true, opacity: 0.5, ior: 1.47, clearcoat: 1, clearcoatRoughness: 0, specularIntensity: 1, envMapIntensity: 2.4, depthWrite: false }),
+  bottle: Std({ color: 0xe9e6df, roughness: 0.32, metalness: 0 }),
+  guard: Phys({ color: 0xc8f3ff, roughness: 0.22, metalness: 0, clearcoat: 0.8, emissive: 0x0e4a5c, emissiveIntensity: 0.9, transparent: true, opacity: 0.62, depthWrite: false }),
+  motorCan: Phys({ color: 0xc8ced6, roughness: 0.45, metalness: 1, roughnessMap: brushTex, anisotropy: 0.5 }),
+  motorCap: Std({ color: 0x1f2127, roughness: 0.5 }),
+};
+const _clipMats = new Map();
+function clipOf(m) { if (!_clipMats.has(m)) { const c = m.clone(); c.clippingPlanes = CLIP; _clipMats.set(m, c); } return _clipMats.get(m); }
+function rshape(w, h, r) { const s = new THREE.Shape(); const x = -w / 2, y = -h / 2; s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h); s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r); s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y); return s; }
+// ExtrudeGeometry is flat-shaded; average normals across faces that meet at less than the crease angle
+function smoothNormals(g, crease = 40) {
+  const p = g.attributes.position, n = g.attributes.normal, cos = Math.cos(crease * Math.PI / 180), map = new Map(), key = i => `${Math.round(p.getX(i) * 2e5)},${Math.round(p.getY(i) * 2e5)},${Math.round(p.getZ(i) * 2e5)}`;
+  const fn = []; for (let i = 0; i < p.count; i++) { fn.push(new THREE.Vector3(n.getX(i), n.getY(i), n.getZ(i))); const k = key(i); (map.get(k) || map.set(k, []).get(k)).push(i); }
+  const out = new Float32Array(p.count * 3), v = new THREE.Vector3();
+  for (const idx of map.values()) for (const i of idx) { v.set(0, 0, 0); for (const j of idx) if (fn[i].dot(fn[j]) > cos) v.add(fn[j]); v.normalize(); out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z; }
+  g.setAttribute('normal', new THREE.BufferAttribute(out, 3)); return g;
+}
+function rbox(w, h, d, r, mat, bev = 0.0015, segs = 4) { const g = new THREE.ExtrudeGeometry(rshape(w, h, r), { depth: d, bevelEnabled: true, bevelSize: bev, bevelThickness: bev, bevelSegments: segs, curveSegments: 14 }); g.translate(0, 0, -d / 2); smoothNormals(g); return mesh(g, mat); }
+// cross-head screw (body)
+function screwX(r, h, clip) {
+  const g = new THREE.Group(); const mc = clip ? clipOf(M.chrome) : M.chrome, md = clip ? clipOf(M.dark) : M.dark;
+  g.add(mesh(new THREE.CylinderGeometry(r, r * 1.05, h, 22), mc));
+  const slot = mesh(new THREE.BoxGeometry(r * 1.4, h * 0.5, r * 0.28), md); slot.position.y = h * 0.4; g.add(slot);
+  const s2 = slot.clone(); s2.rotation.y = Math.PI / 2; g.add(s2); return g;
+}
+// slotted pan-head screw: two half domes with a real slot between them
+function screwSlot(r, h, mat = M.screw) {
+  if (mat === M.chrome) mat = M.screw;
+  const g = new THREE.Group(); const sw = r * 0.34; h *= 0.75; const pts = [new THREE.Vector2(0, 0), new THREE.Vector2(r, 0), new THREE.Vector2(r, h * 0.45)];
+  for (let i = 1; i <= 8; i++) { const a = i / 8 * Math.PI / 2; pts.push(new THREE.Vector2(r * (0.72 + 0.28 * Math.cos(a)), h * (0.45 + 0.55 * Math.sin(a)))); } pts.push(new THREE.Vector2(0, h));
+  for (const [p0, sx] of [[0, 1], [Math.PI, -1]]) { const hm = mesh(new THREE.LatheGeometry(pts, 14, p0, Math.PI), mat); hm.position.x = sx * sw / 2; hm.scale.x = (r - sw / 2) / r; g.add(hm); }
+  const bot = mesh(new THREE.BoxGeometry(sw, h * 0.5, r * 1.9), M.dark); bot.position.y = h * 0.25; g.add(bot);
+  return g;
+}
+const parts = [];
+function part(obj, dir, parent = scene) { parent.add(obj); parts.push({ obj, base: obj.position.clone(), dir: new THREE.Vector3(...dir) }); obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return obj; }
+
+// ---------- dimensions (metres) ----------
+const BW = 0.046;
+const COMB_Y0 = 0.1505, COMB_Y1 = 0.1635, COMB_TIP = 0.1725;
+const CUT_Y0 = 0.1575, CUT_Y1 = 0.1640, CUT_TIP = 0.1688;
+const PITCH = 0.0014, CUT_Z = 0.00145, AMP = 0.0012;
+const MAG_Y = 0.072, SPR_Y = 0.100, SPR_X1 = 0.0186;
+const PIV = new THREE.Vector3(0.0085, 0.024, 0);
+
+// ---------- body shell: hollow, softly rounded, cut edges capped with the stencil trick ----------
+const shell = new THREE.Group();
+const capMat = Std({ color: 0x3d424d, roughness: 0.6, transparent: true, opacity: 1, stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp });
+function stencilPair(geo, invert, parent) {
+  const base = new THREE.MeshBasicMaterial({ depthWrite: false, depthTest: false, colorWrite: false, stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, clippingPlanes: CLIP });
+  const inc = THREE.IncrementWrapStencilOp, dec = THREE.DecrementWrapStencilOp;
+  const mb = base.clone(); mb.side = THREE.BackSide; const ob = invert ? dec : inc; mb.stencilFail = mb.stencilZFail = mb.stencilZPass = ob;
+  const mf = base.clone(); mf.side = THREE.FrontSide; const of = invert ? inc : dec; mf.stencilFail = mf.stencilZFail = mf.stencilZPass = of;
+  for (const m of [mb, mf]) { const o = mesh(geo, m); o.renderOrder = 1; parent.add(o); }
+}
+let capPlane, tuneScrew;
+{
+  const V2 = (x, y) => new THREE.Vector2(x, y);
+  const pr = new THREE.Shape();
+  pr.moveTo(-0.0075, 0.003); pr.lineTo(0.0075, 0.003);
+  pr.splineThru([V2(0.0105, 0.03), V2(0.0128, 0.08), V2(0.0120, 0.125), V2(0.0082, 0.1425)]);
+  pr.lineTo(-0.0082, 0.1425);
+  pr.splineThru([V2(-0.0120, 0.125), V2(-0.0130, 0.075), V2(-0.0105, 0.025), V2(-0.0075, 0.003)]);
+  const BEV = 0.0095;
+  const g = new THREE.ExtrudeGeometry(pr, { depth: BW - 2 * BEV, bevelEnabled: true, bevelSize: BEV, bevelThickness: BEV, bevelSegments: 12, curveSegments: 48 });
+  g.translate(0, 0, -(BW - 2 * BEV) / 2); g.rotateY(-Math.PI / 2); smoothNormals(g, 35);
+  g.computeBoundingBox(); const bb = g.boundingBox, c = new THREE.Vector3(), sz = new THREE.Vector3(); bb.getCenter(c); bb.getSize(sz);
+  const WALL = 0.0019;
+  const gi = g.clone(); gi.translate(-c.x, -c.y, -c.z); gi.scale(1 - 2 * WALL / sz.x, 1 - 2 * WALL / sz.y, 1 - 2 * WALL / sz.z); gi.translate(c.x, c.y, c.z);
+  const gg = g.clone(); gg.translate(-c.x, -c.y, -c.z); gg.scale(1 + 0.0007 / sz.x, 1 + 0.0007 / sz.y, 1 + 0.0007 / sz.z); gg.translate(c.x, c.y, c.z);
+  shell.add(mesh(g, M.body)); shell.add(mesh(gi, M.liner));
+  shell.add(mesh(gg, M.grip)); // soft-touch overmold band that follows the curve
+  shell.userData.geo = [g, gi];
+  // switch slider + LED
+  const sw = rbox(0.010, 0.017, 0.0026, 0.0042, M.accent, 0.0009); sw.position.set(0.004, 0.110, 0.0213); sw.rotation.x = 0.06; shell.add(sw);
+  const swg = rbox(0.004, 0.0012, 0.0008, 0.0005, clipOf(M.dark), 0.0002); swg.position.set(0.004, 0.110, 0.0236); swg.rotation.x = 0.06; shell.add(swg);
+  const led = mesh(new THREE.CircleGeometry(0.0012, 20), M.glow); led.position.set(0.004, 0.1255, 0.0205); led.rotation.x = -0.12; shell.add(led);
+  // parting line on both sides
+  for (const sx of [-1, 1]) { const sm = mesh(new THREE.BoxGeometry(0.00035, 0.128, 0.0006), clipOf(M.dark)); sm.position.set(sx * (BW / 2 + 0.00002), 0.074, 0); shell.add(sm); }
+  // screws on the side faces
+  for (const [sx, y] of [[1, 0.02], [1, 0.13], [-1, 0.02], [-1, 0.13]]) { const sc = screwX(0.0015, 0.0007, true); sc.rotation.z = -sx * Math.PI / 2; sc.position.set(sx * (BW / 2 - 0.0004), y, -0.008); shell.add(sc); }
+  // taper lever, right side next to the blade
+  const tl = new THREE.Group(); const arm = rbox(0.0036, 0.020, 0.0024, 0.0016, clipOf(M.grip), 0.0005); arm.position.y = -0.0085; tl.add(arm);
+  const tipA = rbox(0.0040, 0.004, 0.0026, 0.0014, M.accent, 0.0005); tipA.position.y = -0.018; tl.add(tipA);
+  const hub = mesh(new THREE.CylinderGeometry(0.0027, 0.0027, 0.0024, 28), clipOf(M.chrome)); hub.rotation.z = Math.PI / 2; tl.add(hub);
+  tl.rotation.z = 0.25; tl.position.set(BW / 2 + 0.0004, 0.136, -0.0045); shell.add(tl);
+  // resonance tuning screw on the right side (head outside, thread inside to the spring anchor)
+  tuneScrew = new THREE.Group();
+  const th = screwSlot(0.0019, 0.0011, M.chrome); th.rotation.z = -Math.PI / 2; th.position.set(BW / 2 - 0.0002, SPR_Y, -0.0036); tuneScrew.add(th);
+  const shaft = mesh(new THREE.CylinderGeometry(0.00072, 0.00072, 0.0046, 16), M.chrome); shaft.rotation.z = Math.PI / 2; shaft.position.set(0.0209, SPR_Y, -0.0036); tuneScrew.add(shaft);
+  { const pts = []; for (let i = 0; i <= 160; i++) { const u = i / 160, a = u * 9 * Math.PI * 2; pts.push(new THREE.Vector3(0.0188 + u * 0.0042, SPR_Y + 0.0008 * Math.cos(a), -0.0036 + 0.0008 * Math.sin(a))); } tuneScrew.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 320, 0.00016, 6, false), M.chrome)); }
+  const nut = mesh(new THREE.CylinderGeometry(0.0021, 0.0021, 0.0018, 6), M.brass); nut.rotation.z = Math.PI / 2; nut.position.set(SPR_X1 + 0.0006, SPR_Y, -0.0036); tuneScrew.add(nut);
+  shell.add(tuneScrew);
+  // chassis plate inside, at the back
+  const back = rbox(0.030, 0.118, 0.0012, 0.003, M.inner, 0.0003); back.position.set(0, 0.075, -0.0150); shell.add(back);
+}
+part(shell, [0, -0.04, 0]);
+{
+  const [g, gi] = shell.userData.geo;
+  stencilPair(g, false, shell); stencilPair(gi, true, shell);
+  capPlane = mesh(new THREE.PlaneGeometry(0.12, 0.24), capMat); capPlane.position.set(0, 0.075, 0); capPlane.renderOrder = 2; capPlane.onAfterRender = r => r.clearStencil(); shell.add(capPlane);
+}
+
+// ---------- cord, clamped inside ----------
+const cord = new THREE.Group();
+{
+  const c = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.016, 0), new THREE.Vector3(0, 0.002, 0), new THREE.Vector3(0, -0.02, 0.0), new THREE.Vector3(0.01, -0.05, 0.02), new THREE.Vector3(0.04, -0.075, 0.05), new THREE.Vector3(0.09, -0.09, 0.06)]);
+  cord.add(mesh(new THREE.TubeGeometry(c, 70, 0.0028, 14, false), M.rubber));
+  const boot = mesh(new THREE.CylinderGeometry(0.005, 0.0035, 0.016, 20), M.rubber); boot.position.y = -0.004; cord.add(boot);
+  const cl = rbox(0.013, 0.0045, 0.0035, 0.001, M.steel, 0.0004); cl.position.set(0, 0.012, 0.0028); cord.add(cl);
+  for (const x of [-0.005, 0.005]) { const sc = screwSlot(0.0011, 0.0007); sc.rotation.x = Math.PI / 2; sc.position.set(x, 0.012, 0.0046); cord.add(sc); }
+}
+part(cord, [0, -0.06, 0]);
+
+// ---------- switch inside ----------
+const swIn = new THREE.Group();
+{
+  const bodyS = rbox(0.009, 0.014, 0.006, 0.001, M.inner2, 0.0004); bodyS.position.set(0.004, 0.110, 0.0135); swIn.add(bodyS);
+  const km = M.accent.clone(); km.clippingPlanes = []; const knob = rbox(0.004, 0.005, 0.004, 0.0008, km, 0.0003); knob.position.set(0.004, 0.113, 0.0175); swIn.add(knob);
+  for (const x of [0.0015, 0.0065]) { const tab = mesh(new THREE.BoxGeometry(0.0012, 0.004, 0.0006), M.brass); tab.position.set(x, 0.1015, 0.0135); swIn.add(tab); }
+}
+part(swIn, [0.03, 0, 0.04]);
+
+// ---------- electromagnet: laminated core, copper coil with tape, bobbin, bracket ----------
+const magnet = new THREE.Group();
+{
+  const sh = new THREE.Shape(); const y = MAG_Y;
+  sh.moveTo(-0.0172, y - 0.014); sh.lineTo(-0.0136, y - 0.014); sh.lineTo(-0.0136, y - 0.004); sh.lineTo(0.0035, y - 0.004); sh.lineTo(0.0035, y - 0.0062); sh.lineTo(0.0052, y - 0.0062); sh.lineTo(0.0052, y + 0.0062); sh.lineTo(0.0035, y + 0.0062); sh.lineTo(0.0035, y + 0.004); sh.lineTo(-0.0136, y + 0.004); sh.lineTo(-0.0136, y + 0.014); sh.lineTo(-0.0172, y + 0.014); sh.lineTo(-0.0172, y - 0.014);
+  const lg = new THREE.ExtrudeGeometry(sh, { depth: 0.0006, bevelEnabled: false });
+  for (let i = 0; i < 14; i++) { const p = mesh(lg, i % 2 ? M.lamA : M.lamB); p.position.z = -0.0049 + i * 0.0007; magnet.add(p); }
+  const coil = mesh(new THREE.CylinderGeometry(0.0086, 0.0086, 0.0140, 48, 1, true), M.copper); coil.rotation.z = Math.PI / 2; coil.position.set(-0.00565, y, 0); magnet.add(coil);
+  M.copper.map.repeat.set(3, 0.55);
+  const tape = mesh(new THREE.CylinderGeometry(0.0089, 0.0089, 0.0072, 48, 1, true), M.tape); tape.rotation.z = Math.PI / 2; tape.position.set(-0.0062, y, 0); magnet.add(tape);
+  for (const x of [-0.0131, 0.0019]) { const f = mesh(new THREE.CylinderGeometry(0.0103, 0.0103, 0.0010, 40), M.bobbin); f.rotation.z = Math.PI / 2; f.position.set(x, y, 0); magnet.add(f); }
+  for (const z of [0.0032, -0.0032]) { const t = mesh(new THREE.BoxGeometry(0.0008, 0.0034, 0.0016), M.brass); t.position.set(-0.0131, y + 0.0112, z); magnet.add(t); }
+  const br = rbox(0.0046, 0.036, 0.0009, 0.0008, M.zinc, 0.0002); br.position.set(-0.0154, y, -0.0060); magnet.add(br);
+  for (const yy of [y - 0.0165, y + 0.0165]) { const ft = mesh(new THREE.BoxGeometry(0.0046, 0.0009, 0.0072), M.zinc); ft.position.set(-0.0154, yy, -0.0094); magnet.add(ft); const sc = screwSlot(0.0013, 0.0008); sc.rotation.x = Math.PI / 2; sc.position.set(-0.0154, yy + (yy > y ? 0.0028 : -0.0028), -0.0137); magnet.add(sc); }
+  const wire = (pts, mat) => magnet.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 40, 0.0006, 8, false), mat));
+  wire([[-0.002, 0.014, 0.001], [-0.006, 0.03, 0.004], [-0.004, 0.07, 0.011], [0.0015, 0.1, 0.0135]], M.wireA);
+  wire([[0.002, 0.014, 0.001], [0.010, 0.03, 0.006], [0.013, 0.07, 0.011], [0.0065, 0.1, 0.0135]], M.wireB);
+  wire([[0.0015, 0.1035, 0.0135], [-0.006, 0.096, 0.011], [-0.011, 0.088, 0.006], [-0.0131, y + 0.0128, 0.0032]], M.wireA);
+  wire([[-0.002, 0.014, -0.001], [-0.012, 0.03, -0.004], [-0.016, 0.05, -0.002], [-0.0131, y + 0.0128, -0.0032]], M.wireB);
+}
+part(magnet, [-0.06, 0, 0.02]);
+const fieldG = new THREE.Group();
+for (let i = 0; i < 4; i++) for (const rx of [0, Math.PI / 2]) { const r = 0.006 + i * 0.0032; const a = mesh(new THREE.TorusGeometry(r, 0.00028, 6, 48, Math.PI * 1.25), M.field); a.rotation.set(rx, 0, -Math.PI * 0.62); a.position.set(0.0055, MAG_Y, 0); fieldG.add(a); }
+scene.add(fieldG);
+
+// ---------- stamped steel armature lever ----------
+const lever = new THREE.Group(); lever.position.copy(PIV);
+{
+  const L0 = -0.0045, L1 = 0.124, Wx = 0.0054, yc0 = (L0 + L1) / 2, XC = 0.001;
+  const s = rshape(Wx, L1 - L0, 0.0022);
+  for (const [yc, hh] of [[0.022, 0.012], [0.071, 0.020], [0.100, 0.012]]) { const r = rshape(0.0024, hh, 0.0012); const p = new THREE.Path(); r.getPoints(8).forEach((pt, i) => { const q = [pt.x, pt.y + yc - yc0]; i ? p.lineTo(...q) : p.moveTo(...q); }); s.holes.push(p); }
+  const pin0 = new THREE.Path(); pin0.absarc(-XC, -yc0, 0.0016, 0, Math.PI * 2, true); s.holes.push(pin0);
+  const wg = new THREE.ExtrudeGeometry(s, { depth: 0.0010, bevelEnabled: true, bevelSize: 0.00018, bevelThickness: 0.00018, bevelSegments: 2, curveSegments: 10 });
+  wg.translate(XC, yc0, -0.0011);
+  lever.add(mesh(wg, M.zinc));
+  for (const sx of [-1, 1]) { const f = rbox(0.0006, L1 - L0 - 0.016, 0.0030, 0.0002, M.zinc, 0.00012, 2); f.position.set(XC + sx * (Wx / 2 - 0.0002), yc0 + 0.005, -0.0028); lever.add(f); }
+  for (let i = 0; i < 3; i++) { const a = mesh(new THREE.BoxGeometry(0.0005, 0.014, 0.0096), i % 2 ? M.lamA : M.lamB); a.position.set(-0.0029 + i * 0.00055, MAG_Y - PIV.y, -0.0004); lever.add(a); }
+  const rv = mesh(new THREE.CylinderGeometry(0.0007, 0.0007, 0.0006, 16), M.chrome); rv.rotation.x = Math.PI / 2; for (const yy of [MAG_Y - PIV.y - 0.004, MAG_Y - PIV.y + 0.004]) { const r2 = rv.clone(); r2.position.set(XC - 0.0012, yy, 0.0004); lever.add(r2); }
+  const cap = rbox(0.0044, 0.006, 0.0044, 0.0012, Std({ color: 0x33363d, roughness: 0.5 }), 0.0004); cap.position.set(XC - 0.001, 0.1255, -0.0012); lever.add(cap);
+  const hook = mesh(new THREE.CylinderGeometry(0.0006, 0.0006, 0.0050, 12), M.chrome); hook.rotation.x = Math.PI / 2; hook.position.set(0.0042, SPR_Y - PIV.y, -0.0030); lever.add(hook);
+}
+const leverWrap = new THREE.Group(); leverWrap.add(lever);
+{
+  const post = mesh(new THREE.CylinderGeometry(0.0032, 0.0036, 0.0080, 24), M.inner2); post.rotation.x = Math.PI / 2; post.position.set(PIV.x, PIV.y, -0.0105); leverWrap.add(post);
+  const pin = mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 0.0105, 20), M.chrome); pin.rotation.x = Math.PI / 2; pin.position.set(PIV.x, PIV.y, -0.0040); leverWrap.add(pin);
+  const head = screwSlot(0.0024, 0.0009); head.rotation.x = Math.PI / 2; head.position.set(PIV.x, PIV.y, 0.0012); leverWrap.add(head);
+}
+part(leverWrap, [0.0, 0, 0.05]);
+const springG = new THREE.Group();
+{ const pts = []; const turns = 9, L = 0.010, R = 0.0021; for (let i = 0; i <= 240; i++) { const u = i / 240; const a = u * turns * Math.PI * 2; pts.push(new THREE.Vector3(u * L, R * Math.cos(a), -0.0036 + R * Math.sin(a))); }
+  springG.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 480, 0.0004, 8, false), M.chrome)); springG.userData.L = L; }
+const springWrap = new THREE.Group(); springWrap.add(springG);
+part(springWrap, [0.0, 0, 0.05]);
+
+// ---------- rotary motor alternative (shown in "Rotary motor") ----------
+const rotaryG = new THREE.Group(); rotaryG.visible = false;
+const RZ = -0.0035;
+const spin = new THREE.Group(), follower = new THREE.Group();
+{
+  const can = mesh(new THREE.CylinderGeometry(0.0105, 0.0105, 0.030, 48), M.motorCan); can.position.set(0, 0.082, RZ); rotaryG.add(can);
+  for (const y of [0.0712, 0.0928]) { const r = mesh(new THREE.TorusGeometry(0.0105, 0.0003, 8, 48), M.lamB); r.rotation.x = Math.PI / 2; r.position.set(0, y, RZ); rotaryG.add(r); }
+  const capB = mesh(new THREE.CylinderGeometry(0.0099, 0.0099, 0.004, 40), M.motorCap); capB.position.set(0, 0.065, RZ); rotaryG.add(capB);
+  for (const x of [-0.0042, 0.0042]) { const t = mesh(new THREE.BoxGeometry(0.0016, 0.004, 0.0005), M.brass); t.position.set(x, 0.0615, RZ + 0.004); rotaryG.add(t); }
+  const boss = mesh(new THREE.CylinderGeometry(0.0034, 0.0034, 0.0025, 32), M.motorCan); boss.position.set(0, 0.0982, RZ); rotaryG.add(boss);
+  const mb = rbox(0.017, 0.032, 0.0009, 0.002, M.zinc, 0.0002); mb.position.set(0, 0.082, -0.0148); rotaryG.add(mb);
+  const fb = mesh(new THREE.CylinderGeometry(0.0027, 0.0027, 0.0032, 24), M.brass); fb.position.set(0, 0.1335, RZ); rotaryG.add(fb);
+  const fbp = rbox(0.016, 0.0042, 0.0009, 0.001, M.zinc, 0.0002); fbp.position.set(0, 0.1335, RZ - 0.0034); rotaryG.add(fbp);
+  spin.position.set(0, 0, RZ); rotaryG.add(spin);
+  const sft = mesh(new THREE.CylinderGeometry(0.0011, 0.0011, 0.042, 20), M.chrome); sft.position.y = 0.1195; spin.add(sft);
+  const keyF = mesh(new THREE.BoxGeometry(0.0005, 0.007, 0.0012), M.lamB); keyF.position.set(0.0009, 0.112, 0); spin.add(keyF);
+  const cam = mesh(new THREE.CylinderGeometry(0.0027, 0.0027, 0.0016, 32), M.brass); cam.position.y = 0.1396; spin.add(cam);
+  const dot = mesh(new THREE.CylinderGeometry(0.0006, 0.0006, 0.0017, 12), Phys({ color: 0xffd21f, roughness: 0.3 })); dot.position.set(0, 0.1397, -0.0017); spin.add(dot);
+  const pin = mesh(new THREE.CylinderGeometry(0.0008, 0.0008, 0.0030, 20), M.chrome); pin.position.set(0, 0.1418, AMP); spin.add(pin);
+  for (const sx of [-1, 1]) { const pr = mesh(new THREE.BoxGeometry(0.0007, 0.0026, 0.0064), M.nylon); pr.position.set(sx * 0.00118, 0.1418, RZ); follower.add(pr); }
+  const bridge = mesh(new THREE.BoxGeometry(0.0031, 0.0008, 0.0064), M.nylon); bridge.position.set(0, 0.1435, RZ); follower.add(bridge);
+  const a = new THREE.Vector3(0, 0.1437, RZ), b = new THREE.Vector3(0, 0.1585, 0.0013); const mid = a.clone().add(b).multiplyScalar(0.5); const len = a.distanceTo(b);
+  const link = mesh(new THREE.BoxGeometry(0.0016, len, 0.0010), M.nylon); link.position.copy(mid); link.rotation.x = Math.atan2(b.z - a.z, b.y - a.y); follower.add(link);
+  rotaryG.add(follower);
+  const wire = (pts, mat) => rotaryG.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 40, 0.0006, 8, false), mat));
+  wire([[-0.0042, 0.0615, RZ + 0.0045], [-0.006, 0.045, 0.003], [-0.004, 0.025, 0.002], [-0.002, 0.014, 0.001]], M.wireA);
+  wire([[0.0042, 0.0615, RZ + 0.0045], [0.009, 0.075, 0.008], [0.008, 0.095, 0.012], [0.0065, 0.1, 0.0135]], M.wireB);
+}
+part(rotaryG, [-0.05, 0, 0.03]);
+
+// ---------- blades + skin + hair, as a reusable "head" ----------
+function toothGeo(wBase, wTip, len, thick, bev) { const s = new THREE.Shape(); s.moveTo(-wBase / 2, 0); s.lineTo(wBase / 2, 0); s.lineTo(wTip / 2, len - wTip / 2); s.absarc(0, len - wTip / 2, wTip / 2, 0, Math.PI, false); s.lineTo(-wBase / 2, 0); const g = new THREE.ExtrudeGeometry(s, { depth: thick - 2 * bev, bevelEnabled: true, bevelSize: bev, bevelThickness: bev, bevelSegments: 1, curveSegments: 6 }); g.translate(0, 0, -(thick - 2 * bev) / 2); return g; }
+function bladeMats(kind) {
+  const dull = kind === 'dull', dry = kind === 'dry', oiled = kind === 'oiled';
+  const base = { metalness: 1, roughnessMap: brushTex, bumpMap: brushTex, bumpScale: 0.35, envMap: roomEnv, anisotropy: dull ? 0.1 : 0.7, clearcoat: oiled ? 1 : 0, clearcoatRoughness: 0.04, envMapIntensity: dull ? 0.36 : dry ? 0.44 : oiled ? 0.62 : 0.52 };
+  const comb = Phys({ ...base, color: dull ? 0x8f9399 : dry ? 0xaeb3b9 : 0xd3d8de, roughness: dull ? 0.78 : dry ? 0.58 : oiled ? 0.24 : 0.34 });
+  const cut = Phys({ ...base, color: dull ? 0x9a8a66 : dry ? 0xc5a35c : 0xe4c06c, roughness: dull ? 0.78 : dry ? 0.56 : oiled ? 0.22 : 0.32 });
+  return { comb, cut, r0c: comb.roughness, r0t: cut.roughness, env0: base.envMapIntensity };
+}
+const skinBase = canvasTex(512, 512, (g) => {
+  g.fillStyle = '#bf8a6c'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 9000; i++) { const x = rnd() * 512, y = rnd() * 512, r = 0.6 + rnd() * 2.4, l = rnd(); g.fillStyle = l < 0.5 ? `rgba(126,74,54,${0.05 + rnd() * 0.12})` : `rgba(238,196,172,${0.04 + rnd() * 0.1})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+  for (let i = 0; i < 1400; i++) { const x = rnd() * 512, y = rnd() * 512; g.fillStyle = 'rgba(70,40,30,0.28)'; g.beginPath(); g.arc(x, y, 0.7 + rnd() * 0.5, 0, 7); g.fill(); }
+}, true);
+const skinAlpha = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const img = g.createImageData(256, 256);
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const u = x / 255, v = 1 - y / 255; const r = Math.hypot((u - 0.5) / 0.5, (v - 0.44) / 0.56); const k = 1 - ease((r - 0.55) / 0.45); const i = (y * 256 + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = 255 * k; img.data[i + 3] = 255; }
+  g.putImageData(img, 0, 0); return new THREE.CanvasTexture(c); })();
+const HSEG = 8, HRING = 4;
+const SK_Y0 = 0.153, SK_Y1 = 0.226, Y_SH = 0.1668, ZC = 0.0010, V = 0.0105;
+const Y_TOP = SK_Y1 - 0.006, Y_BOT = COMB_Y0 - 0.002, LP = Y_TOP - Y_BOT;
+const GUARD_D = 0.0062;
+function skinZ(Hd, x, y) { return Hd.zs - x * x / (2 * Hd.rx) - (y - Y_SH) * (y - Y_SH) / (2 * Hd.ry); }
+function strandMesh(parent, n) {
+  const nv = (HSEG + 1) * HRING; const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * nv * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * nv * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  const idx = []; for (let h = 0; h < n; h++) for (let s = 0; s < HSEG; s++) for (let j = 0; j < HRING; j++) { const a = h * nv + s * HRING + j, b = h * nv + s * HRING + (j + 1) % HRING, c = a + HRING, d = b + HRING; idx.push(a, c, b, b, c, d); }
+  g.setIndex(idx); const m = new THREE.Mesh(g, M.hair); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
+}
+const _T = new THREE.Vector3(), _N = new THREE.Vector3(), _B = new THREE.Vector3(), _R = new THREE.Vector3(1, 0, 0), _U = new THREE.Vector3(0, 1, 0);
+function writeStrand(m, i, pts, r0, r1) {
+  const pos = m.geometry.attributes.position.array, nor = m.geometry.attributes.normal.array; let o = i * (HSEG + 1) * HRING * 3;
+  if (!pts || r0 <= 1e-7) { pos.fill(0, o, o + (HSEG + 1) * HRING * 3); return; }
+  for (let s = 0; s <= HSEG; s++) {
+    const a = pts[Math.max(0, s - 1)], b = pts[Math.min(HSEG, s + 1)]; _T.subVectors(b, a).normalize();
+    _N.crossVectors(_T, Math.abs(_T.y) > 0.9 ? _R : _U).normalize(); _B.crossVectors(_T, _N);
+    const r = r0 + (r1 - r0) * s / HSEG, p = pts[s];
+    for (let j = 0; j < HRING; j++) { const an = j / HRING * Math.PI * 2, cx = Math.cos(an), sy = Math.sin(an);
+      const nx = _N.x * cx + _B.x * sy, ny = _N.y * cx + _B.y * sy, nz = _N.z * cx + _B.z * sy;
+      pos[o] = p.x + nx * r; pos[o + 1] = p.y + ny * r; pos[o + 2] = p.z + nz * r; nor[o] = nx; nor[o + 1] = ny; nor[o + 2] = nz; o += 3; }
+  }
+}
+const _n = new THREE.Vector3(), _ty = new THREE.Vector3(), _tx = new THREE.Vector3(), _d = new THREE.Vector3(), _c = new THREE.Vector3(), _fold = new THREE.Vector3(0, -0.75, 0.6).normalize();
+function hairShape(Hd, h, yr, out, lenK, dragX, fold) {
+  const lift = ease((0.186 - yr) / (0.186 - 0.1728));
+  const xr = h.xf + (h.gx - h.xf) * lift, zr = skinZ(Hd, xr, yr);
+  _n.set(xr / Hd.rx, (yr - Y_SH) / Hd.ry, 1).normalize();
+  _ty.set(0, 1, 0).addScaledVector(_n, -_n.y).normalize(); _tx.crossVectors(_ty, _n);
+  _d.copy(_n).multiplyScalar(0.5 + 0.9 * lift).addScaledVector(_ty, h.lean * (1 - 0.85 * lift)).addScaledVector(_tx, h.sway * 0.22 * (1 - lift)).normalize();
+  if (fold > 0) _d.lerp(_fold, fold).normalize();
+  _c.copy(_tx).multiplyScalar(h.curl).addScaledVector(_ty, -0.35).multiplyScalar(1 - 0.6 * lift);
+  const L = h.L * lenK;
+  for (let s = 0; s <= HSEG; s++) { const u = s / HSEG; const p = out[s]; p.set(xr, yr, zr).addScaledVector(_d, u * L).addScaledVector(_c, u * u * L * 0.45); if (dragX) p.x += dragX * Math.min(1, u * 3); }
+  return out;
+}
+function makeHead(o) {
+  const Hd = { kind: o.kind, nt: o.nt, nc: o.nc, nh: o.nh, halfH: o.halfH, rx: o.rx, ry: 0.075, zs: -0.0017, oil: o.kind === 'oiled' ? 1 : 0, vis: 1, hidden: false, lastOil: -1, g: null };
+  Hd.mats = bladeMats(o.kind);
+  const blunt = o.kind === 'dull';
+  Hd.comb = new THREE.Group(); Hd.cutter = new THREE.Group(); Hd.cutterWrap = new THREE.Group(); Hd.cutterWrap.add(Hd.cutter);
+  { // fixed blade (comb)
+    const m = Hd.mats.comb, Wc = PITCH * o.nt + 0.002;
+    const plate = rbox(Wc, COMB_Y1 - COMB_Y0, 0.0007, 0.0012, m, 0.00025, 1); plate.position.set(0, (COMB_Y0 + COMB_Y1) / 2, 0); Hd.comb.add(plate);
+    const len = COMB_TIP - COMB_Y1 + 0.0004 - (blunt ? 0.0007 : 0);
+    const tg = toothGeo(0.00095, blunt ? 0.00088 : 0.0005, len, 0.0016, 0.00018);
+    const inst = new THREE.InstancedMesh(tg, m, o.nt); const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    for (let i = 0; i < o.nt; i++) { const sy = blunt ? 0.82 + 0.18 * rnd() : 1; e.set(0, 0, blunt ? (rnd() - 0.5) * 0.08 : 0); q.setFromEuler(e); m4.compose(new THREE.Vector3(-PITCH * (o.nt - 1) / 2 + i * PITCH, COMB_Y1 - 0.0004, 0), q, new THREE.Vector3(1, sy, 1)); inst.setMatrixAt(i, m4); }
+    Hd.comb.add(inst);
+    const sx = Wc / 2 - (o.nt > 20 ? 0.0056 : 0.0034);
+    for (const x of [-sx, sx]) { const s = screwSlot(o.nt > 20 ? 0.0018 : 0.0013, 0.0009); s.rotation.x = Math.PI / 2; s.position.set(x, COMB_Y0 + 0.0042, 0.00055); Hd.comb.add(s); }
+  }
+  { // moving blade (cutter)
+    const m = Hd.mats.cut;
+    const plate = rbox(PITCH * o.nc + 0.0012, CUT_Y1 - CUT_Y0, 0.0005, 0.0008, m, 0.00015, 1); plate.position.set(0, (CUT_Y0 + CUT_Y1) / 2, CUT_Z); Hd.cutter.add(plate);
+    const tg = toothGeo(0.00098, blunt ? 0.0009 : 0.00056, CUT_TIP - CUT_Y1 + 0.0003 - (blunt ? 0.0004 : 0), 0.0009, 0.00013);
+    const inst = new THREE.InstancedMesh(tg, m, o.nc); const m4 = new THREE.Matrix4();
+    for (let i = 0; i < o.nc; i++) { m4.makeTranslation(-PITCH * (o.nc - 1) / 2 + i * PITCH + PITCH / 2, CUT_Y1 - 0.0003, CUT_Z); inst.setMatrixAt(i, m4); }
+    Hd.cutter.add(inst);
+  }
+  if (o.kind === 'dry' || blunt) { // clippings and gunk stuck in the teeth
+    const n = o.kind === 'dry' ? 40 : 18, Wc = PITCH * o.nt;
+    const bits = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.00005, 0.00005, 1, 5), M.hair, n); const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    for (let i = 0; i < n; i++) { e.set((rnd() - 0.5) * 0.6, 0, rnd() * Math.PI); q.setFromEuler(e); m4.compose(new THREE.Vector3((rnd() - 0.5) * Wc, COMB_Y1 + rnd() * 0.0075, 0.0019 + rnd() * 0.0004), q, new THREE.Vector3(1, 0.0008 + rnd() * 0.0022, 1)); bits.setMatrixAt(i, m4); }
+    Hd.comb.add(bits);
+    const ng = o.kind === 'dry' ? 30 : 14; const gk = new THREE.InstancedMesh(new THREE.SphereGeometry(0.00042, 10, 8), M.gunk, ng);
+    for (let i = 0; i < ng; i++) { const gx = -PITCH * (o.nt - 1) / 2 + PITCH / 2 + Math.floor(rnd() * (o.nt - 1)) * PITCH; m4.compose(new THREE.Vector3(gx, COMB_Y1 + 0.0004 + rnd() * 0.0032, 0.0006 + rnd() * 0.0003), q.identity(), new THREE.Vector3(0.9 + rnd() * 0.6, 0.7 + rnd() * 1.1, 0.7)); gk.setMatrixAt(i, m4); }
+    /* gunk blobs removed: read as dirt next to the oil */
+  }
+  { // oil beads on the moving blade (show when oiled)
+    const nb = o.nc + 6; Hd.beads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.00042, 16, 12), M.bead, nb); Hd.beadData = [];
+    for (let i = 0; i < nb; i++) Hd.beadData.push([-PITCH * o.nc / 2 + rnd() * PITCH * o.nc, CUT_Y1 - 0.0002 + rnd() * 0.0042, CUT_Z + 0.0005, 0.55 + rnd() * 0.7]);
+    Hd.beads.visible = false; Hd.cutter.add(Hd.beads);
+  }
+  Hd.gap0 = -PITCH * (o.nt - 1) / 2 + PITCH / 2; Hd.gapMax = PITCH * o.nc / 2 - PITCH * 0.7;
+  Hd.skinG = new THREE.Group();
+  { // curved skin patch (part of a head), soft oval edge
+    const w = o.skinW || o.halfH * 2 + 0.010, hgt = SK_Y1 - SK_Y0;
+    Hd.skinGeo = new THREE.PlaneGeometry(w, hgt, 44, 52);
+    Hd.skinTex = skinBase.clone(); Hd.skinTex.needsUpdate = true; Hd.skinTex.repeat.set(w / 0.022, hgt / 0.022);
+    Hd.skinMat = Std({ map: Hd.skinTex, alphaMap: skinAlpha, transparent: true, roughness: 0.55, metalness: 0, bumpMap: Hd.skinTex, bumpScale: 0.6, envMapIntensity: 0.5 });
+    Hd.skin = mesh(Hd.skinGeo, Hd.skinMat); Hd.skin.position.y = (SK_Y0 + SK_Y1) / 2; Hd.skin.receiveShadow = true; Hd.skinG.add(Hd.skin);
+  }
+  Hd.updateSkin = () => { const p = Hd.skinGeo.attributes.position, yc = (SK_Y0 + SK_Y1) / 2; for (let i = 0; i < p.count; i++) p.setZ(i, skinZ(Hd, p.getX(i), p.getY(i) + yc)); p.needsUpdate = true; Hd.skinGeo.computeVertexNormals(); };
+  Hd.updateSkin();
+  Hd.hairA = strandMesh(Hd.skinG, o.nh); Hd.hairF = strandMesh(Hd.skinG, o.nh);
+  const ng = x => Math.max(-Hd.gapMax, Math.min(Hd.gapMax, Hd.gap0 + Math.round((x - Hd.gap0) / PITCH) * PITCH));
+  Hd.hs = []; for (let i = 0; i < o.nh; i++) { const xf = (rnd() - 0.5) * 2 * o.halfH; Hd.hs.push({ xf, gx: ng(xf) + (rnd() - 0.5) * 0.0002, ph: rnd(), q: rnd(), cyc: -1, cut: true, L: 0.008 + rnd() * 0.008, lean: 0.7 + rnd() * 0.5, sway: (rnd() - 0.5) * 0.7, curl: (rnd() - 0.5) * 1.6, r: 0.00006 + rnd() * 0.00003, vx: (rnd() - 0.5) * 0.008, vz: 0.002 + rnd() * 0.005, spin: (rnd() - 0.5) * 9, pts: Array.from({ length: HSEG + 1 }, () => new THREE.Vector3()), fpts: Array.from({ length: HSEG + 1 }, () => new THREE.Vector3()) }); }
+  return Hd;
+}
+const tmpQ = new THREE.Quaternion(), vB = new THREE.Vector3(), eul = new THREE.Euler(), _m4 = new THREE.Matrix4(), _s3 = new THREE.Vector3(), _p3 = new THREE.Vector3(), _ctr = new THREE.Vector3();
+const pcs = Array.from({ length: HSEG + 1 }, () => new THREE.Vector3());
+let phase = 0, flowT = 0;
+function headParams(Hd) {
+  const o = Hd.oil;
+  if (Hd.kind === 'dry') return { cutQ: 0.18 + 0.82 * o, ampK: 0.72 + 0.28 * o, stick: 1 - o, fold: 0.25 * (1 - o), tug: 0.3 * (1 - o), rub: 1 - o };
+  if (Hd.kind === 'dull') return { cutQ: 0.06 + 0.08 * o, ampK: 1, stick: 0.25, fold: 0.85, tug: 1, rub: 1 };
+  return { cutQ: 1, ampK: 1, stick: 0, fold: 0, tug: 0, rub: 0 };
+}
+function headOff(Hd, P) { const s = Math.sin(phase); const f = P.stick > 0 ? s + (Math.sign(s) * Math.pow(Math.abs(s), 0.3) - s) * P.stick : s; return AMP * S.power * P.ampK * f; }
+function updateHead(Hd, off, P) {
+  const vis = Hd.vis;
+  if (vis < 0.005) { if (!Hd.hidden) { Hd.skinG.visible = false; Hd.hidden = true; } return; }
+  if (Hd.hidden) { Hd.skinG.visible = true; Hd.hidden = false; }
+  if (Math.abs(Hd.oil - Hd.lastOil) > 0.002) {
+    Hd.lastOil = Hd.oil; const o = Hd.oil;
+    Hd.mats.comb.clearcoat = Hd.mats.cut.clearcoat = o; Hd.mats.comb.clearcoatRoughness = Hd.mats.cut.clearcoatRoughness = 0.05; Hd.mats.comb.roughness = Hd.mats.r0c * (1 - 0.3 * o); Hd.mats.cut.roughness = Hd.mats.r0t * (1 - 0.3 * o); Hd.mats.comb.envMapIntensity = Hd.mats.cut.envMapIntensity = Hd.mats.env0 + (0.62 - Hd.mats.env0) * o;
+    Hd.beads.visible = false; Hd.beadData.forEach((b, i) => { const s = b[3] * o * 0.68; _m4.compose(_p3.set(b[0], b[1], b[2]), tmpQ.identity(), _s3.set(s * 1.3, s, s * 0.55)); Hd.beads.setMatrixAt(i, _m4); }); Hd.beads.instanceMatrix.needsUpdate = true;
+  }
+  const tug = P.tug * 0.0004 * Math.sin(phase);
+  Hd.skinMat.opacity = vis;
+  Hd.skinTex.offset.y = (flowT * V + tug) / 0.022;
+  for (let i = 0; i < Hd.nh; i++) {
+    const h = Hd.hs[i]; const cyc0 = h.ph + flowT * V / LP; const u = frac(cyc0), cyc = Math.floor(cyc0); const yr = Y_TOP - u * LP + tug;
+    const grow = ease(u / 0.1); const v = vis * grow;
+    if (v < 0.01) { writeStrand(Hd.hairA, i, null, 0); writeStrand(Hd.hairF, i, null, 0); continue; }
+    if (yr < Y_SH && h.cyc !== cyc) { h.cyc = cyc; h.cut = h.q < P.cutQ; }
+    let dragX = 0, lenK = 1, fold = 0;
+    if (P.rub > 0 && yr < Y_SH + 0.003) { const k = ease((Y_SH + 0.003 - yr) / 0.004); dragX = off * 1.8 * k * P.rub; fold = P.fold * k; }
+    if (yr < Y_SH && h.cut) {
+      hairShape(Hd, h, Y_SH, h.fpts, 1, 0, 0);
+      const tipZ = h.fpts[HSEG].z, z0 = h.fpts[0].z, sc = (ZC - z0) / Math.max(1e-5, tipZ - z0);
+      if (sc < 0.97 && sc > 0.02) {
+        const tau = (Y_SH - yr) / V;
+        hairShape(Hd, h, yr, h.pts, 1, 0, 0); for (let s = 0; s <= HSEG; s++) h.pts[s].lerpVectors(h.pts[0], h.pts[s], sc);
+        const fade = Math.max(0, 1 - Math.max(0, tau - 0.55) / 0.35); let fall = 0;
+        if (fade > 0.01) {
+          for (let s = 0; s <= HSEG; s++) { const f = sc + (1 - sc) * s / HSEG; const kk = f * HSEG; const k0 = Math.floor(Math.min(HSEG - 1, kk)); pcs[s].lerpVectors(h.fpts[k0], h.fpts[k0 + 1], kk - k0); }
+          _ctr.copy(pcs[HSEG >> 1]); eul.set(h.spin * tau * 0.3, h.spin * tau * 0.15, h.spin * tau * 0.25); tmpQ.setFromEuler(eul);
+          vB.set(h.vx * tau, -0.5 * 0.24 * tau * tau + 0.004 * tau, h.vz * tau);
+          for (let s = 0; s <= HSEG; s++) h.fpts[s].copy(pcs[s]).sub(_ctr).applyQuaternion(tmpQ).add(_ctr).add(vB);
+          fall = fade;
+        }
+        writeStrand(Hd.hairA, i, h.pts, h.r * v, h.r * 0.75 * v);
+        writeStrand(Hd.hairF, i, fall ? h.fpts : null, h.r * v * fall, h.r * 0.6 * v * fall);
+        continue;
+      }
+    }
+    if (yr < Y_SH) lenK = 1 - 0.75 * ease((Y_SH - 0.001 - yr) / (Y_SH - 0.001 - COMB_Y1));
+    hairShape(Hd, h, yr, h.pts, lenK, dragX, fold);
+    const hide = yr < COMB_Y1 ? Math.max(0, 1 - (COMB_Y1 - yr) / 0.002) : 1;
+    writeStrand(Hd.hairA, i, h.pts, h.r * v * hide, h.r * 0.6 * v * hide);
+    writeStrand(Hd.hairF, i, null, 0);
+  }
+  for (const m of [Hd.hairA, Hd.hairF]) { m.geometry.attributes.position.needsUpdate = true; m.geometry.attributes.normal.needsUpdate = true; }
+}
+
+// main head (on the clipper)
+const H0 = makeHead({ kind: 'clean', nt: 31, nc: 24, nh: 420, halfH: 0.019, rx: 0.05 });
+part(H0.comb, [0, 0.05, -0.01]); part(H0.cutterWrap, [0, 0.08, 0.04]); scene.add(H0.skinG);
+const hsMat = M.grip.clone(); hsMat.clippingPlanes = [];
+const housing = rbox(BW * 0.96, 0.009, 0.011, 0.003, hsMat); housing.position.set(0, 0.150, -0.0068); part(housing, [0, 0.02, -0.02]);
+// guard comb (attachment), slides on and off the blade
+const guardG = new THREE.Group(); guardG.visible = false;
+{
+  const s = new THREE.Shape(); [[-0.0016, 0.1495], [-0.0016, 0.1735], [-0.0024, 0.1785], [-0.0050, 0.1812], [-0.0082, 0.1818], [-0.0084, 0.1790], [-0.0082, 0.1560], [-0.0050, 0.1495]].forEach((p, i) => i ? s.lineTo(...p) : s.moveTo(...p));
+  const fg = new THREE.ExtrudeGeometry(s, { depth: 0.0006, bevelEnabled: true, bevelSize: 0.00012, bevelThickness: 0.00012, bevelSegments: 2 }); fg.translate(0, 0, -0.0003); fg.rotateY(-Math.PI / 2);
+  for (let x = -0.0182; x <= 0.0183; x += 0.0028) { const f = mesh(fg, M.guard); f.position.x = x; guardG.add(f); }
+  const sp = rbox(0.0385, 0.0028, 0.0034, 0.0008, M.guard, 0.0003); sp.position.set(0, 0.1502, -0.0033); guardG.add(sp);
+  const tipBar = mesh(new THREE.CylinderGeometry(0.00045, 0.00045, 0.0372, 10), M.guard); tipBar.rotation.z = Math.PI / 2; tipBar.position.set(0, 0.1805, -0.0083); guardG.add(tipBar);
+  for (const sx of [-1, 1]) { const cl = rbox(0.0022, 0.012, 0.012, 0.0008, M.guard, 0.0003); cl.position.set(sx * 0.0205, 0.1505, -0.0045); guardG.add(cl); }
+}
+H0.comb.add(guardG);
+// three test heads for "Compare blades"
+const CMP_Y = 0.10;
+const cmpG = new THREE.Group(); cmpG.position.y = CMP_Y; cmpG.visible = false; scene.add(cmpG);
+const stubMat = M.body.clone(); stubMat.clippingPlanes = [];
+const CMP = ['oiled', 'dry', 'dull'].map((kind, i) => {
+  const g = new THREE.Group(); g.position.x = (i - 1) * 0.0172; cmpG.add(g);
+  const Hd = makeHead({ kind, nt: 9, nc: 7, nh: 170, halfH: 0.0062, rx: 0.028, skinW: 0.026 });
+  g.add(Hd.comb, Hd.cutterWrap, Hd.skinG); Hd.g = g;
+  const hs = rbox(0.0158, 0.009, 0.011, 0.003, hsMat, 0.0012); hs.position.set(0, 0.150, -0.0068); g.add(hs);
+  g.traverse(o => { if (o.isMesh && o.material !== M.hair) { o.castShadow = true; o.receiveShadow = true; } });
+  return Hd;
+});
+// oiler: bottle tip + one drop
+const oiler = new THREE.Group(); oiler.visible = false; scene.add(oiler);
+const drop = (() => { const pts = []; for (let k = 0; k <= 28; k++) { const t = k / 28 * Math.PI; pts.push(new THREE.Vector2(0.00095 * Math.sin(t) * Math.pow(Math.sin(t / 2), 1.3), 0.0013 * Math.cos(t))); } return mesh(new THREE.LatheGeometry(pts, 32), M.drop); })();
+scene.add(drop); drop.visible = false;
+{
+  const tipC = mesh(new THREE.CylinderGeometry(0.0032, 0.00055, 0.012, 28, 1, true), M.bottle); tipC.position.y = 0.006; oiler.add(tipC);
+  const neck = mesh(new THREE.CylinderGeometry(0.0055, 0.0034, 0.007, 28), M.bottle); neck.position.y = 0.0155; oiler.add(neck);
+  const bodyB = mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.04, 36), M.bottle); bodyB.position.y = 0.039; oiler.add(bodyB);
+  oiler.rotation.z = 0.22;
+}
+const _ow = new THREE.Vector3();
+const cutterPart = parts.find(p => p.obj === H0.cutterWrap);
+function oilAt(Hd, k) {
+  if (k <= 0 || k >= 1) { oiler.visible = false; drop.visible = false; if (k >= 1) Hd.oil = 1; return; }
+  const tip = _ow.set(0.0005, 0.1868, CUT_Z + 0.0009);
+  if (Hd === H0) tip.add(H0.cutterWrap.position).sub(cutterPart.base); else { Hd.g.updateMatrixWorld(); Hd.g.localToWorld(tip); }
+  const slide = 0.022 * (1 - ease(k / 0.12)) + 0.022 * ease((k - 0.82) / 0.18);
+  oiler.visible = true; oiler.position.set(tip.x, tip.y + slide, tip.z);
+  const land = tip.y - 0.1868 + (CUT_TIP - 0.0002);
+  if (k < 0.12) { drop.visible = false; }
+  else if (k < 0.42) { const s = ease((k - 0.12) / 0.3); drop.visible = true; drop.scale.set(s, s * (1 + 0.25 * s), s); drop.position.set(tip.x, tip.y - 0.0013 * drop.scale.y, tip.z); }
+  else if (k < 0.6) { const f = (k - 0.42) / 0.18; drop.visible = true; drop.scale.set(0.86, 1.32, 0.86); const y0 = tip.y - 0.0013 * 1.25, y1 = land + 0.0013 * 1.32; drop.position.set(tip.x, y0 + (y1 - y0) * f * f, tip.z); }
+  else if (k < 0.76) { const q = (k - 0.6) / 0.16; drop.visible = true; drop.scale.set(1 + 0.8 * q, Math.max(0.05, 1 - 0.9 * q), 1 + 0.8 * q); drop.position.set(tip.x, land + 0.0013 * drop.scale.y, tip.z); }
+  else drop.visible = false;
+  Hd.oil = Math.max(Hd.oil, seg(k, 0.6, 0.8));
+}
+
+// ---------- state ----------
+const S = { cutZ: 1, exp: 0, power: 1, field: 0, levGain: 1, slow: 0, rotary: 0, cmp: 0, guard: 0, open: 0 };
+function applyState() {
+  const P0 = headParams(H0); const off = headOff(H0, P0);
+  const theta = -(off * S.levGain) / (CUT_Y0 - PIV.y);
+  lever.rotation.z = theta;
+  H0.cutter.position.x = off; follower.position.x = off; spin.rotation.y = phase;
+  const lx = PIV.x + Math.sin(-theta) * (SPR_Y - PIV.y) + 0.0042;
+  const L = SPR_X1 - lx; springG.position.set(lx, SPR_Y, 0); springG.scale.set(Math.max(0.3, L / springG.userData.L), 1, 1);
+  const pull = Math.max(0, Math.sin(phase)) * S.power;
+  M.copper.emissiveIntensity = 0.4 * pull * S.field;
+  M.field.opacity = 0.55 * pull * S.field;
+  fieldG.position.set(S.exp * -0.06, 0, S.exp * 0.02);
+  cutPlane.constant = S.cutZ; capPlane.position.z = S.cutZ;
+  for (const pr of parts) pr.obj.position.copy(pr.base).addScaledVector(pr.dir, S.exp);
+  const shY = S.exp * -0.04; gripPlanes[1].constant = -(0.014 + shY); gripPlanes[2].constant = 0.09 + shY;
+  inLight.intensity = 0.0028 * S.open;
+  const showRot = S.rotary > 0.5; rotaryG.visible = showRot; magnet.visible = leverWrap.visible = springWrap.visible = tuneScrew.visible = fieldG.visible = !showRot;
+  guardG.visible = S.guard > 0.01; guardG.position.y = 0.03 * (1 - S.guard);
+  const zs = -0.0017 - GUARD_D * S.guard; if (Math.abs(zs - H0.zs) > 1e-6) { H0.zs = zs; H0.updateSkin(); }
+  H0.skinG.position.set(0, 0.08 * S.exp, 0.04 * S.exp);
+  updateHead(H0, off, P0);
+  cmpG.visible = S.cmp > 0.01;
+  for (const Hd of CMP) { Hd.vis = S.cmp; if (S.cmp > 0.01) { const P = headParams(Hd); const o = headOff(Hd, P); Hd.cutter.position.x = o; updateHead(Hd, o, P); } }
+}
+// labels under the three test heads
+const lbEls = [...document.querySelectorAll('.lb')]; const _lv = new THREE.Vector3(); const lbTxt = ['', '', ''];
+function labelFor(i) { if (i === 0) return ['OILED', 'cuts clean', '#35D6FF']; if (i === 1) return CMP[1].oil > 0.6 ? ['+ OIL', 'cuts again', '#35D6FF'] : ['DRY', 'drags the hair', '#FFD21F']; return ['DULL', 'pulls the hair', '#FF6B6B']; }
+function placeLabels(show) {
+  const w = RENDER ? 1080 : innerWidth, h = RENDER ? 1920 : innerHeight;
+  CMP.forEach((Hd, i) => { const el = lbEls[i];
+    if (!show) { el.style.display = 'none'; return; }
+    _lv.set(0, 0.1425, 0.004); Hd.g.localToWorld(_lv); _lv.project(camera);
+    if (_lv.z > 1 || Math.abs(_lv.x) > 1.05 || Math.abs(_lv.y) > 1.05) { el.style.display = 'none'; return; }
+    const [a, b, c] = labelFor(i); const k = a + b; if (lbTxt[i] !== k) { lbTxt[i] = k; el.innerHTML = a + '<small>' + b + '</small>'; el.style.borderColor = c; el.style.color = c; }
+    el.style.display = 'block'; el.style.left = ((_lv.x + 1) / 2 * w).toFixed(1) + 'px'; el.style.top = ((1 - _lv.y) / 2 * h).toFixed(1) + 'px'; });
+}
+
+// ---------- Reel timeline (texts kept here so they are easy to change) ----------
+const CAPS = [
+  [0.0, 3.1, 'Why clippers <b>pull hair</b><br>instead of cutting'],
+  [3.1, 6.3, 'It\'s <b>scissors</b><br>that slide side to side'],
+  [6.3, 9.8, 'In many clippers,<br>a <b>magnet</b> and a spring<br>shake the top blade', 1430],
+  [9.8, 12.3, '<b>Dry or dull</b> blades<br>drag the hair instead'],
+  [12.3, 13.9, '<b>A little oil</b><br>is the first fix'],
+];
+const END_T = 13.9, DUR = 16.0;
+const CT = [0, CMP_Y + 0.165, 0];
+function camAt(t) {
+  const K = [
+    [0.0, [0.050, 0.196, 0.072], [0.0, 0.162, 0.0]],
+    [0.7, [0.085, 0.215, 0.115], [0.0, 0.160, 0.0]],
+    [3.1, [0.070, 0.205, 0.095], [0.0, 0.161, 0.0]],
+    [3.6, [0.026, 0.186, 0.050], [0.004, 0.1665, 0.0]],
+    [6.2, [0.020, 0.182, 0.042], [0.003, 0.1665, 0.0]],
+    [7.0, [0.150, 0.124, 0.310], [-0.002, 0.098, 0.0]],
+    [9.6, [0.134, 0.122, 0.280], [-0.002, 0.100, 0.0]],
+    [10.3, [0.012, CT[1] + 0.050, 0.160], [0, CT[1] + 0.004, 0]],
+    [12.2, [0.009, CT[1] + 0.047, 0.153], [0, CT[1] + 0.004, 0]],
+    [12.8, [0.012, CMP_Y + 0.2125, 0.080], [0, CMP_Y + 0.1785, 0.001]],
+    [13.9, [0.010, CMP_Y + 0.2095, 0.074], [0, CMP_Y + 0.1785, 0.001]],
+    [14.7, [0.345, 0.228, 0.315], [0.0, 0.118, 0.0]],
+    [16.0, [0.375, 0.233, 0.355], [0.0, 0.118, 0.0]],
+  ];
+  let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
+  const [ta, pa, qa] = K[i], [tb, pb, qb] = K[i + 1]; const u = ease((t - ta) / (tb - ta));
+  const l = (a, b) => a.map((v, k) => v + (b[k] - v) * u);
+  return [l(pa, pb), l(qa, qb)];
+}
+let oilK = 0;
+function stateAt(t) {
+  const open = Math.max(seg(t, 6.3, 7.0) * (1 - seg(t, 9.8, 10.3)), seg(t, END_T, END_T + 0.7));
+  S.open = open; S.cutZ = 0.03 - 0.0302 * open;
+  S.field = seg(t, 6.6, 7.2) * (1 - seg(t, 9.6, 10.0));
+  S.levGain = 1 + 2.2 * S.field;
+  S.exp = 0.08 * seg(t, END_T + 0.5, END_T + 1.8);
+  S.slow = seg(t, 3.1, 3.6) * (1 - seg(t, 6.2, 6.6));
+  H0.vis = 1 - seg(t, 6.3, 6.8);
+  S.cmp = seg(t, 9.75, 10.15) * (1 - seg(t, END_T + 0.1, END_T + 0.4));
+  cmpG.position.y = CMP_Y + 0.2 * seg(t, END_T, END_T + 0.5);
+  if (t < 12.3) CMP[1].oil = 0;
+  oilK = (t - 12.3) / 1.45;
+}
+let curCap = -1;
+function captionAt(t) {
+  const cap = document.getElementById('cap'), end = document.getElementById('end');
+  let idx = -1; CAPS.forEach((c, i) => { if (t >= c[0] && t < c[1]) idx = i; });
+  if (idx !== curCap) { curCap = idx; if (idx >= 0) { document.getElementById('capt').innerHTML = CAPS[idx][2].split('<br>').map(x => '<span>' + x + '</span>').join(''); cap.style.top = (CAPS[idx][3] || 240) + 'px'; cap.style.display = 'block'; } else cap.style.display = 'none'; }
+  end.style.display = t >= END_T + 0.5 ? 'flex' : 'none';
+  end.style.opacity = Math.min(1, (t - END_T - 0.5) / 0.3);
+}
+let tPrev = 0;
+function advance(t) {
+  const dt = Math.max(0, t - tPrev); tPrev = t;
+  stateAt(t);
+  const freq = 3.2 * (1 - S.slow) + 1.1 * S.slow; // shown slowed down (a real one runs far faster)
+  phase += dt * freq * Math.PI * 2;
+  flowT += dt * (1 - 0.6 * S.slow);
+}
+window.renderAt = (t) => {
+  while (t - tPrev > 0.05) advance(tPrev + 1 / 30);
+  advance(t);
+  oilAt(CMP[1], oilK);
+  applyState();
+  const [p, q] = camAt(t); camera.position.set(...p); camera.lookAt(...q); camera.updateMatrixWorld();
+  placeLabels(t > 10.0 && t < END_T);
+  captionAt(t);
+  renderer.render(scene, camera);
+  return true;
+};
+
+// ---------- interactive page ----------
+const TXT = {
+  intro: ['Inside a hair clipper', 'It is running and cut open. Tap a step, drag to turn, pinch or scroll to zoom.', '3D model built by ToolStack: a typical corded magnetic clipper, not a real brand. Motion shown slowed down.'],
+  cut: ['Cut', 'A clipper works like scissors. The top blade slides side to side over a fixed comb, and each hair caught between the teeth is cut off.', 'Source: Wikipedia, "Hair clipper". Shown slowed down.'],
+  slow: ['Slow motion', 'Watch one row of teeth slide over the other. Each hair is cut where a moving tooth crosses a fixed one.', 'Source: Wikipedia, "Hair clipper". Shown much slower than real.'],
+  magnet: ['Magnet', 'Current in the copper coil turns the steel core into a magnet. It pulls a steel arm, a spring pulls it back, and the arm shakes the top blade. The screw on the side is used to retune it.', 'Source: Wikipedia, "Hair clipper" (magnetic motor, tuning screw).'],
+  rotary: ['Rotary motor', 'Other clippers use a small spinning motor. An off-center pin on its shaft (an eccentric) pushes the top blade side to side. The magnetic one shown here has no gears.', 'Source: US patent 9,038,276 (eccentric cam and follower). Simplified.'],
+  compare: ['Compare blades', 'Oiled blades cut clean. Dry blades rub and drag the hair. Dull blades pull it instead of cutting. Tap "Oil the blades" to fix the dry one.', 'Sources: a clipper maker\'s support page; Wikipedia, "Hair clipper" (friction between the blades).'],
+  oil: ['Oil the blades', 'A little clipper oil on the teeth cuts the friction. If the blades still pull after oiling, they need sharpening or replacing.', 'Source: a clipper maker\'s support page.'],
+  oilCmp: ['Oil the blades', 'Oil on the dry blades: they cut again. The dull ones still pull, so they need sharpening or replacing.', 'Source: a clipper maker\'s support page.'],
+  guard: ['Guard comb', 'A guard comb holds the blades a set distance from the skin, so the hair is left at about the same length.', 'Source: US patent 6,807,736 (attachment comb).'],
+  apart: ['Pulled apart', 'Body, magnet, arm, spring and the two blades, moved apart.', '3D model built by ToolStack.'],
+};
+if (!RENDER) {
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.minDistance = 0.02; controls.maxDistance = 1.2;
+  let mode = 'whole', cut = 1, exp = 0, expS = 0, on = true, pw = 1, fly = null, hv = 0, guardOn = false, oilRun = null;
+  const tgt = { slow: 0, field: 0, levGain: 1, cmp: 0, guard: 0 }; const cur = { ...tgt };
+  const VIEWS = { whole: [[0.45, 0.2, 0.87], [0, 0.098, 0], 0.2], cut: [[0.33, 0.52, 0.79], [0, 0.170, 0], 0.05], slow: [[0.3, 0.42, 0.85], [0.002, 0.1668, 0], 0.02], magnet: [[0.45, 0.14, 0.88], [0, 0.097, 0], 0.19], rotary: [[0.42, 0.26, 0.87], [0, 0.110, 0], 0.17], compare: [[0.1, 0.42, 0.9], CT, 0.08], guard: [[0.92, 0.32, 0.3], [0, 0.169, -0.003], 0.05], apart: [[0.5, 0.22, 0.84], [-0.006, 0.118, 0.0], 0.29] };
+  function layout() {
+    const w = innerWidth, h = innerHeight; const a = document.getElementById('info').getBoundingClientRect(), b = document.getElementById('ui').getBoundingClientRect();
+    return w > 800 ? { L: a.right + 10, R: b.left - 10, T: 10, B: h - 10, w, h } : { L: 0, R: w, T: a.bottom - 8, B: b.top + 6, w, h };
+  }
+  function pose(k) {
+    const [d, t, sz] = VIEWS[k]; const lo = layout();
+    const fw = Math.max(0.3, (lo.R - lo.L) / lo.w), fh = Math.max(0.3, (lo.B - lo.T) / lo.h), tan = Math.tan(15 * Math.PI / 180);
+    const dist = Math.max(sz / (2 * tan * fh), sz * 0.95 / (2 * tan * camera.aspect * fw));
+    camera.setViewOffset(lo.w, lo.h, -((lo.L + lo.R) / 2 - lo.w / 2), -((lo.T + lo.B) / 2 - lo.h / 2), lo.w, lo.h);
+    const T = new THREE.Vector3(...t); return [new THREE.Vector3(...d).normalize().multiplyScalar(dist).add(T), T];
+  }
+  function go(k, now) { const [p, t] = pose(k); if (now) { camera.position.copy(p); controls.target.copy(t); controls.update(); fly = null; } else fly = { from: camera.position.clone(), fromT: controls.target.clone(), to: p, toT: t, k: 0 }; }
+  const say = t => { document.querySelector('#info h1').textContent = t[0]; document.getElementById('ptxt').textContent = t[1]; document.getElementById('psrc').textContent = t[2]; };
+  const stepsOff = () => document.querySelectorAll('#steps button').forEach(b => b.classList.remove('on'));
+  function setMode(m, now) {
+    mode = m; document.querySelectorAll('#steps button').forEach(b => b.classList.toggle('on', b.dataset.s === m));
+    say(TXT[m] || TXT.intro);
+    tgt.slow = m === 'slow' ? 1 : 0; tgt.field = m === 'magnet' ? 1 : 0; tgt.levGain = m === 'magnet' ? 3.2 : 1; tgt.cmp = m === 'compare' ? 1 : 0;
+    S.rotary = m === 'rotary' ? 1 : 0;
+    if (m === 'compare') CMP[1].oil = 0;
+    if (exp > 0) { exp = 0; document.getElementById('exp').value = 0; }
+    if ((m === 'magnet' || m === 'rotary') && cut < 0.9) { cut = 1; document.getElementById('cut').value = 1; }
+    go(m, now);
+  }
+  document.querySelectorAll('#steps button').forEach(b => b.onclick = () => setMode(b.dataset.s));
+  const pb = document.getElementById('power'); pb.onclick = () => { on = !on; pb.textContent = on ? 'Turn off' : 'Turn on'; };
+  const gb = document.getElementById('guard');
+  gb.onclick = () => { guardOn = !guardOn; gb.classList.toggle('on', guardOn); tgt.guard = guardOn ? 1 : 0;
+    if (guardOn) { if (exp > 0) { exp = 0; document.getElementById('exp').value = 0; } mode = 'guard'; stepsOff(); tgt.cmp = 0; tgt.slow = 0; tgt.field = 0; tgt.levGain = 1; S.rotary = 0; say(TXT.guard); go('guard'); }
+    else if (mode === 'guard') setMode('cut'); };
+  document.getElementById('oil').onclick = () => {
+    if (mode === 'compare') { CMP[1].oil = 0; oilRun = { Hd: CMP[1], k: 0 }; say(TXT.oilCmp); return; }
+    if (mode !== 'cut' && mode !== 'slow' && mode !== 'guard') setMode('cut');
+    oilRun = { Hd: H0, k: 0 }; say(TXT.oil);
+  };
+  document.getElementById('cut').oninput = e => cut = +e.target.value;
+  document.getElementById('exp').oninput = e => { const v = +e.target.value; if (exp === 0 && v > 0) { if (guardOn) document.getElementById('guard').click(); stepsOff(); tgt.cmp = 0; say(TXT.apart); go('apart'); } if (v === 0 && exp > 0) go(VIEWS[mode] ? mode : 'whole'); exp = v; };
+  controls.addEventListener('start', () => fly = null);
+  say(TXT.intro);
+  go('whole', true);
+  const clock = new THREE.Clock();
+  renderer.setAnimationLoop(() => {
+    const dt = Math.min(clock.getDelta(), 0.05);
+    for (const k in tgt) cur[k] += (tgt[k] - cur[k]) * Math.min(1, dt * 3);
+    pw += ((on ? 1 : 0) - pw) * Math.min(1, dt * 2.5); expS += (exp - expS) * Math.min(1, dt * 8);
+    S.slow = cur.slow; S.field = cur.field; S.levGain = cur.levGain; S.power = pw; S.cutZ = 0.03 - 0.0302 * cut; S.open = cut; S.exp = expS * 0.6; S.cmp = cur.cmp * (1 - Math.min(1, expS * 3)); S.guard = cur.guard * (1 - Math.min(1, expS * 3));
+    hv += (((mode === 'cut' || mode === 'slow' || mode === 'guard') && exp === 0 ? 1 : 0) - hv) * Math.min(1, dt * 3); H0.vis = hv * (1 - Math.min(1, expS * 3));
+    const freq = 3.2 * (1 - S.slow) + 0.8 * S.slow; phase += dt * freq * Math.PI * 2 * pw; flowT += dt * (1 - 0.6 * S.slow) * pw;
+    M.glow.color.setHex(on ? 0x35d6ff : 0x1c2a33);
+    if (oilRun) { oilRun.k += dt / 1.8; oilAt(oilRun.Hd, oilRun.k); if (oilRun.k >= 1) oilRun = null; }
+    if (fly) { fly.k = Math.min(1, fly.k + dt * 1.2); const u = ease(fly.k); camera.position.lerpVectors(fly.from, fly.to, u); controls.target.lerpVectors(fly.fromT, fly.toT, u); if (fly.k >= 1) fly = null; }
+    applyState(); controls.update(); camera.updateMatrixWorld();
+    placeLabels(S.cmp > 0.5);
+    renderer.render(scene, camera);
+  });
+  addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); go(VIEWS[mode] ? mode : 'whole', true); });
+} else {
+  window.ready = true;
+}
+</script>
+</body>
+</html>
