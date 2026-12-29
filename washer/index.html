@@ -25,6 +25,9 @@
   #end img{width:120px;height:120px;border-radius:50%}
   #end .f{display:inline-block;font:800 40px Inter,sans-serif;color:#fff;padding:8px 22px;border-radius:14px;background:linear-gradient(90deg,#0282FD,#7537FC)}
   #end .s{margin-top:10px;font:800 36px/1.15 Inter,sans-serif;color:#111;text-transform:uppercase}
+  #info{pointer-events:none;background:linear-gradient(rgba(5,6,10,.92) 82%,transparent)}
+  @media(min-width:801px){#info{right:auto;width:320px;margin:20px;padding:18px 20px;background:rgba(8,10,20,.66);border:1px solid rgba(255,255,255,.08);border-radius:16px}#info h1{font-size:26px;margin-bottom:8px}#info p{font-size:16px}#info small{font-size:12px}#ui{width:max-content;max-width:calc(100vw - 40px);margin:0 auto 16px;padding:14px 20px;background:rgba(8,10,20,.66);border:1px solid rgba(255,255,255,.08);border-radius:18px}}
+  @media(max-width:800px){button{padding:9px 13px;font-size:14px}#ui{gap:8px}}
   body.render #ui,body.render #info{display:none}
 </style>
 <script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js","three/addons/":"../vendor/three/addons/"}}</script>
@@ -35,6 +38,7 @@
   <div class="row" id="steps">
     <button data-s="wash" class="on">Wash</button><button data-s="heat">Heat</button><button data-s="drain">Drain</button><button data-s="spin">Spin</button><button data-s="weight">Concrete block</button>
   </div>
+  <div class="row"><button id="power" class="on">Turn off</button></div>
   <label>Cut open <input id="cut" type="range" min="0" max="1" step="0.01" value="1"></label>
   <label>Pull apart <input id="exp" type="range" min="0" max="1" step="0.01" value="0"></label>
 </div>
@@ -348,6 +352,7 @@ function applyState(time, dt) {
     const as = -drumAngle + c.off * 2.3; const bx = (DR - 0.04) * Math.cos(as), by = (DR - 0.04) * Math.sin(as);
     c.m.position.set(ax * (1 - sp) + bx * sp, ay * (1 - sp) + by * sp, c.z);
     c.m.rotation.set(c.rot + time * 0.8 * (1 - sp), c.rot * 2 + time * 0.6 * (1 - sp), as * sp + (1 - sp) * c.rot);
+    if (S.rest > 0) { const i = clothes.indexOf(c), n = clothes.length, a = -Math.PI / 2 + ((i % 4) - 1.5) * 0.3, rr = DR - 0.055 - 0.045 * (i % 3), e = S.rest; c.m.position.x += (rr * Math.cos(a) - c.m.position.x) * e; c.m.position.y += (rr * Math.sin(a) - c.m.position.y) * e; }
   }
   // water
   const lv = S.level;
@@ -450,10 +455,13 @@ const TXT = {
 };
 if (!RENDER) {
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(0, -0.02, 0); controls.enableDamping = true; controls.minDistance = 0.8; controls.maxDistance = 4.5;
-  const portrait = innerHeight > innerWidth; camera.position.set(portrait ? 1.9 : 1.35, portrait ? 0.6 : 0.45, portrait ? 3.1 : 1.7); controls.target.set(0, portrait ? -0.06 : -0.02, 0); controls.update();
+  controls.target.set(0, -0.02, 0); controls.enableDamping = true; controls.minDistance = 0.8; controls.maxDistance = 9;
+  const portrait = innerHeight > innerWidth; camera.position.set(portrait ? 1.9 : 1.35, portrait ? 0.6 : 0.45, portrait ? 3.1 : 1.7); controls.target.set(0, portrait ? -0.06 : -0.02, 0);
+  { const off = portrait ? [-0.16, 0, 0.1] : [0, -0.1, 0], k = portrait ? 1 : 1.13, o = new THREE.Vector3(...off); camera.position.sub(controls.target).multiplyScalar(k).add(controls.target).add(o); controls.target.add(o); } controls.update();
   let mode = 'wash'; let cut = 1, exp = 0; const tgt = { level: -0.13, heat: 0, conc: 0, shake: 0, spinF: 0, speed: 2.0, pump: 0 };
-  const cur = { ...tgt };
+  const cur = { ...tgt }; let on = true, pw = 1, rest = 0, wt = 0, expS = 0, home = 0;
+  const FAR = e => 1 + 0.75 * e;
+  const pb = document.getElementById('power'); pb.onclick = () => { on = !on; pb.classList.toggle('on', on); pb.textContent = on ? 'Turn off' : 'Turn on'; };
   function setMode(m) {
     mode = m; document.querySelectorAll('#steps button').forEach(b => b.classList.toggle('on', b.dataset.s === m));
     const t = TXT[m]; document.querySelector('#info h1').textContent = t[0]; document.getElementById('ptxt').textContent = t[1]; document.getElementById('psrc').textContent = t[2];
@@ -471,8 +479,12 @@ if (!RENDER) {
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.05); time += dt;
     for (const k in tgt) { const r = k === 'level' ? 1.2 : 3; cur[k] += (tgt[k] - cur[k]) * Math.min(1, dt * r); }
-    Object.assign(S, cur); S.cutX = 0.32 - 0.33 * cut; S.exp = exp;
-    applyState(time, dt); controls.update(); renderer.render(scene, camera);
+    pw += ((on ? 1 : 0) - pw) * Math.min(1, dt * 1.6); rest += ((on ? 0 : 1) - rest) * Math.min(1, dt * (on ? 4 : 1.8)); wt += dt * pw;
+    Object.assign(S, cur); S.speed = cur.speed * pw; S.shake = cur.shake * pw; S.pump = cur.pump; S.heat = cur.heat * pw; S.spinF = cur.spinF; S.rest = rest;
+    // pull the camera back while the parts spread, keeping the angle the visitor chose
+    const e0 = expS; expS += (exp - expS) * Math.min(1, dt * 8); const f = FAR(expS) / FAR(e0); camera.position.sub(controls.target).multiplyScalar(f).add(controls.target);
+    S.cutX = 0.32 - 0.33 * cut; S.exp = expS * 0.8;
+    applyState(wt, dt); controls.update(); renderer.render(scene, camera);
   });
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 } else {
