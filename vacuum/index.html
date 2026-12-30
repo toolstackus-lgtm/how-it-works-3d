@@ -4,481 +4,70 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Inside a bagless vacuum, in 3D</title>
+<meta name="description" content="Interactive 3D cutaway of a bagless stick vacuum: tap 14 real parts, follow the dirt from the rug to the bin, clog the filter and pull the whole machine apart. Free, no login.">
 <style>
-  html,body{margin:0;height:100%;background:#05060a;overflow:hidden;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff}
-  canvas{display:block}
-  #ui{position:fixed;left:0;right:0;bottom:0;padding:12px 12px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(5,6,10,.92) 30%);display:flex;flex-direction:column;gap:10px}
-  .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-  button{font:600 15px Inter,system-ui,sans-serif;color:#fff;background:#1a1d2b;border:1px solid #33384f;border-radius:999px;padding:10px 16px}
-  button.on{background:linear-gradient(90deg,#0282FD,#7537FC);border-color:transparent}
-  label{font:500 13px Inter,system-ui,sans-serif;color:#b8bccc;display:flex;align-items:center;gap:10px;justify-content:center}
-  input[type=range]{width:55%}
-  #info{position:fixed;top:0;left:0;right:0;padding:calc(14px + env(safe-area-inset-top)) 16px 12px;background:linear-gradient(rgba(5,6,10,.95) 60%,transparent)}
-  #info h1{font:800 20px Inter,system-ui,sans-serif;margin:0 0 4px}
-  #info p{font:400 14px/1.35 Inter,system-ui,sans-serif;margin:0;color:#d6d8e2}
-  #info small{display:block;margin-top:4px;color:#8a8fa3;font-size:11px}
-  #cap{position:fixed;left:0;right:0;top:240px;text-align:center;display:none;pointer-events:none}
+  :root{--bg:#05070A;--panel:#11161D;--line:#242c37;--muted:#A7B0BC;--yel:#FFD21F;--cy:#35D6FF}
+  html,body{margin:0;height:100%;background:#05070A;overflow:hidden;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff}
+  canvas{display:block;touch-action:none}
+  #info{position:fixed;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top)) 14px 18px;background:linear-gradient(rgba(5,7,10,.97) 84%,rgba(5,7,10,0));pointer-events:none}
+  #info h1{font:800 20px/1.2 Inter,system-ui,sans-serif;margin:0 0 4px;letter-spacing:-.2px}
+  #info p{font:400 14px/1.4 Inter,system-ui,sans-serif;margin:0;color:#e4e7ec}
+  #info p.f{margin-top:5px;color:#fff;font-weight:600}
+  #info p.f:empty{display:none}
+  #info small{display:block;margin-top:5px;color:var(--muted);font-size:11px;line-height:1.35}
+  #nav{display:flex;align-items:center;gap:8px;margin-top:8px;pointer-events:auto;font:600 13px Inter,system-ui,sans-serif;color:var(--muted)}
+  #nav button{padding:7px 14px;font-size:15px;line-height:1}
+  #nav b{color:var(--cy);font-weight:700}
+  #ui{position:fixed;left:0;right:0;bottom:0;padding:14px 10px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(rgba(5,7,10,0),rgba(5,7,10,.95) 18%);display:flex;flex-direction:column;gap:8px}
+  .row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+  button{font:600 14px Inter,system-ui,sans-serif;color:#fff;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 13px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  button.on{background:var(--yel);color:#05070A;border-color:var(--yel)}
+  button.act{color:var(--cy);border-color:rgba(53,214,255,.45)}
+  button.act.on{background:var(--cy);color:#05070A;border-color:var(--cy)}
+  .sl{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  label{font:500 12px Inter,system-ui,sans-serif;color:var(--muted);display:flex;align-items:center;gap:8px}
+  input[type=range]{width:92px;accent-color:var(--yel)}
+  .dot{position:fixed;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;box-sizing:border-box;border:2px solid var(--cy);background:rgba(5,7,10,.8);color:#fff;font:700 11px/18px Inter,system-ui,sans-serif;text-align:center;pointer-events:none;will-change:transform}
+  .dot.seen{background:var(--cy);color:#05070A}
+  .dot.sel{border-color:#fff;box-shadow:0 0 0 4px rgba(53,214,255,.35)}
+  .hd{display:none}
+  @media(max-width:800px){button{font-size:13px;padding:8px 10px}#ui{gap:7px}.row{gap:5px}}
+  @media(min-width:801px){
+    #info{right:auto;width:310px;top:20px;left:20px;padding:18px 20px;background:rgba(17,22,29,.93);border:1px solid var(--line);border-radius:16px}
+    #info h1{font-size:25px;margin-bottom:8px}#info p{font-size:15.5px}#info p.f{margin-top:8px}#info small{font-size:12px;margin-top:8px}#nav{margin-top:12px}
+    #ui{left:auto;right:20px;top:20px;bottom:auto;width:238px;padding:16px;background:rgba(17,22,29,.93);border:1px solid var(--line);border-radius:16px;gap:12px}
+    #ui .row{justify-content:flex-start}#ui .row button{flex:1 1 auto}
+    .sl{flex-direction:column;gap:10px}label{justify-content:space-between}input[type=range]{width:130px}
+    .hd{display:block;font:700 11px Inter,system-ui,sans-serif;color:var(--muted);letter-spacing:.8px;text-transform:uppercase;margin-bottom:-4px}
+    .dot{width:26px;height:26px;margin:-13px 0 0 -13px;font-size:12px;line-height:22px}
+  }
+  body.render #ui,body.render #info,body.render .dot{display:none}
+  #cap{position:fixed;left:0;right:0;top:236px;text-align:center;display:none;pointer-events:none}
   #cap div{display:flex;flex-direction:column;align-items:center;gap:8px}
-  #cap span{display:inline-block;font:800 50px/1.15 Inter,sans-serif;letter-spacing:-0.3px;padding:8px 22px;border-radius:16px;background:rgba(10,12,20,.88);text-transform:uppercase}
-  #cap b{color:#FFD43B}
-  #end{position:fixed;left:70px;right:70px;top:230px;display:none;pointer-events:none;background:#fff;border-radius:34px;padding:26px 30px;align-items:center;gap:26px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
-  #end img{width:120px;height:120px;border-radius:50%}
-  #end .f{display:inline-block;font:800 40px Inter,sans-serif;color:#fff;padding:8px 22px;border-radius:14px;background:linear-gradient(90deg,#0282FD,#7537FC)}
-  #end .s{margin-top:10px;font:800 36px/1.15 Inter,sans-serif;color:#111;text-transform:uppercase}
-  #info{pointer-events:none;background:linear-gradient(rgba(5,6,10,.92) 82%,transparent)}
-  @media(min-width:801px){#info{right:auto;width:320px;margin:20px;padding:18px 20px;background:rgba(8,10,20,.66);border:1px solid rgba(255,255,255,.08);border-radius:16px}#info h1{font-size:26px;margin-bottom:8px}#info p{font-size:16px}#info small{font-size:12px}#ui{width:max-content;max-width:calc(100vw - 40px);margin:0 auto 16px;padding:14px 20px;background:rgba(8,10,20,.66);border:1px solid rgba(255,255,255,.08);border-radius:18px}}
-  @media(max-width:800px){button{padding:9px 13px;font-size:14px}#ui{gap:8px}}
-  body.render #ui,body.render #info{display:none}
+  #cap span{display:inline-block;font:800 52px/1.15 Inter,sans-serif;letter-spacing:-.4px;padding:8px 22px;border-radius:14px;background:rgba(5,7,10,.88);text-transform:uppercase}
+  #cap b{color:var(--yel)}
+  #tag{position:fixed;display:none;transform:translate(-50%,-50%);font:800 34px/1.1 Inter,sans-serif;padding:10px 20px;border-radius:14px;background:rgba(5,7,10,.88);border:3px solid var(--cy);color:#fff;white-space:nowrap}
+  #ln{position:fixed;inset:0;width:100%;height:100%;display:none}
+  #end{position:fixed;left:70px;right:70px;top:226px;display:none;pointer-events:none;background:#11161D;border:2px solid #2b3543;border-radius:30px;padding:26px 30px;align-items:center;gap:28px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+  #end img{width:124px;height:124px;border-radius:50%}
+  #end .f{display:inline-block;font:800 40px Inter,sans-serif;color:#05070A;padding:8px 22px;border-radius:12px;background:var(--yel)}
+  #end .s{margin-top:12px;font:800 42px/1.15 Inter,sans-serif;color:#fff}
 </style>
 <script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js","three/addons/":"../vendor/three/addons/"}}</script>
 </head>
 <body>
-<div id="info"><h1>Inside a bagless vacuum</h1><p id="ptxt">Tap a step below, drag to turn, pinch to zoom.</p><small id="psrc">3D model built by ToolStack. Typical bagless stick vacuum, not a real brand or model.</small></div>
+<div id="info"><h1>Inside a bagless vacuum</h1><p id="ptxt">Loading the 3D model...</p><p class="f" id="pfact"></p><small id="psrc"></small>
+<div id="nav"><button id="prev" aria-label="Previous part">‹</button><span id="cnt"></span><button id="next" aria-label="Next part">›</button></div></div>
 <div id="ui">
-  <div class="row" id="steps">
-    <button data-s="cyclone" class="on">Cyclone</button><button data-s="air">Air push</button><button data-s="brush">Brush</button><button data-s="fan">Motor + fan</button><button data-s="battery">Battery</button><button data-s="whole">Whole</button>
-  </div>
-  <div class="row"><button id="power" class="on">Turn off</button></div>
-  <label>Cut open <input id="cut" type="range" min="0" max="1" step="0.01" value="1"></label>
-  <label>Pull apart <input id="exp" type="range" min="0" max="1" step="0.01" value="0"></label>
+  <span class="hd">See</span>
+  <div class="row" id="steps"><button data-s="brush">Brush</button><button data-s="cyclone">Cyclone</button><button data-s="filter">Filter</button><button data-s="motor">Motor + fan</button><button data-s="battery">Battery</button></div>
+  <span class="hd">Try</span>
+  <div class="row" id="try"><button id="tour" class="act">Follow the dirt</button><button id="clog" class="act">Clog the filter</button><button id="spill" class="act">Spill dirt</button><button id="dots" class="act on">Parts</button><button id="power">Turn off</button></div>
+  <div class="sl"><label>Cut open <input id="cut" type="range" min="0" max="1" step="0.01" value="1"></label><label>Pull apart <input id="exp" type="range" min="0" max="1" step="0.01" value="0"></label></div>
 </div>
 <div id="cap"><div id="capt"></div></div>
-<div id="end"><img src="avatar.png"><div><div class="f">+ FOLLOW</div><div class="s">for more machines<br>opened up</div></div></div>
-<script type="module">
-import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-
-const RENDER = new URLSearchParams(location.search).has('render');
-if (RENDER) document.body.classList.add('render');
-const W = RENDER ? 1080 : innerWidth, H = RENDER ? 1920 : innerHeight;
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: RENDER });
-renderer.setPixelRatio(RENDER ? 1 : Math.min(devicePixelRatio, 2));
-renderer.setSize(W, H);
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
-renderer.localClippingEnabled = true;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-document.body.prepend(renderer.domElement);
-
-const scene = new THREE.Scene();
-{ const c = document.createElement('canvas'); c.width = 512; c.height = 512; const g = c.getContext('2d'), gr = g.createRadialGradient(256, 215, 20, 256, 256, 370); gr.addColorStop(0, '#232b47'); gr.addColorStop(0.5, '#10141f'); gr.addColorStop(1, '#05060a'); g.fillStyle = gr; g.fillRect(0, 0, 512, 512); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t; }
-const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.8;
-
-const camera = new THREE.PerspectiveCamera(30, W / H, 0.02, 20);
-camera.position.set(0.9, 0.7, 1.6);
-
-const key = new THREE.DirectionalLight(0xffffff, 2.3); key.position.set(1.6, 2.4, 1.8); key.castShadow = true;
-key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -0.8, right: 0.8, top: 1.2, bottom: -0.3, near: 0.5, far: 6 }); key.shadow.bias = -0.0004;
-scene.add(key);
-const rim = new THREE.DirectionalLight(0xc4c8ff, 0.6); rim.position.set(-2, 1.4, -1.6); scene.add(rim);
-const rim2 = new THREE.DirectionalLight(0x9fc4ff, 0.5); rim2.position.set(1.8, 0.4, -2); scene.add(rim2);
-scene.add(new THREE.HemisphereLight(0x9fb4ff, 0x080808, 0.25));
-
-// floor: carpet-ish dark disc
-{
-  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
-  const gr = g.createRadialGradient(256, 256, 10, 256, 256, 256); gr.addColorStop(0, '#20222f'); gr.addColorStop(0.5, '#0d0f16'); gr.addColorStop(1, '#05060a');
-  g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(1.6, 64), new THREE.MeshBasicMaterial({ map: t }));
-  
-  const sh = new THREE.Mesh(new THREE.CircleGeometry(1.6, 64), new THREE.ShadowMaterial({ opacity: 0.55 }));
-  sh.rotation.x = -Math.PI / 2; sh.position.y = 0; sh.receiveShadow = true; scene.add(sh);
-}
-
-const cutPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 2); // clips x > constant
-const CLIP = [cutPlane];
-const M = {
-  body: new THREE.MeshPhysicalMaterial({ color: 0x434a5e, roughness: 0.36, metalness: 0.25, clearcoat: 0.8, clearcoatRoughness: 0.2, side: THREE.DoubleSide, clippingPlanes: CLIP }),
-  accent: new THREE.MeshPhysicalMaterial({ color: 0x6a4cff, roughness: 0.3, metalness: 0.3, clearcoat: 1, side: THREE.DoubleSide, clippingPlanes: CLIP }),
-  alu: new THREE.MeshStandardMaterial({ color: 0xc9ced8, roughness: 0.25, metalness: 1, side: THREE.DoubleSide, clippingPlanes: CLIP }),
-  chrome: new THREE.MeshStandardMaterial({ color: 0xe8ebf0, roughness: 0.12, metalness: 1, clippingPlanes: CLIP }),
-  rubber: new THREE.MeshStandardMaterial({ color: 0x17181c, roughness: 0.85, side: THREE.DoubleSide, clippingPlanes: CLIP }),
-  clear: new THREE.MeshPhysicalMaterial({ color: 0xd8e6ff, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false, clippingPlanes: CLIP, envMapIntensity: 1.8 }),
-  mesh: new THREE.MeshStandardMaterial({ color: 0xb8bdc8, roughness: 0.35, metalness: 0.9, side: THREE.DoubleSide, transparent: true, opacity: 0.85, clippingPlanes: CLIP }),
-  copper: new THREE.MeshStandardMaterial({ color: 0xc8763a, roughness: 0.3, metalness: 1, clippingPlanes: CLIP }),
-  bristle: new THREE.MeshStandardMaterial({ color: 0xff7a2a, roughness: 0.6, clippingPlanes: CLIP }),
-  dust: new THREE.MeshStandardMaterial({ color: 0xb59a7a, roughness: 0.95, clippingPlanes: CLIP }),
-  pile: new THREE.MeshStandardMaterial({ color: 0x8f7a62, roughness: 1, clippingPlanes: CLIP }),
-  air: new THREE.MeshBasicMaterial({ color: 0x6fc3ff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }),
-  glow: new THREE.MeshBasicMaterial({ color: 0x5ad1ff }),
-};
-const parts = [];
-function part(obj, dir, parent = scene) { parent.add(obj); parts.push({ obj, base: obj.position.clone(), dir: new THREE.Vector3(...dir) }); obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return obj; }
-const mesh = (g, m) => new THREE.Mesh(g, m);
-function rbox(w, h, d, r, mat) { const s = new THREE.Shape(); const x = -w / 2, y = -h / 2; s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h); s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r); s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y); const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 3, curveSegments: 12 }); g.translate(0, 0, -d / 2); return mesh(g, mat); }
-
-// ---------- geometry constants ----------
-const BIN_R = 0.058, BIN_Y0 = 0.60, BIN_Y1 = 0.80, AX_Z = 0.0; // bin vertical axis at x=0,z=0
-const WAND_Z = -0.085, WAND_R = 0.018;
-const HEAD_Z = 0.07, HEAD_Y = 0.036;
-
-// ---------- helpers: solid cut faces, uncut internals ----------
-const U = {}; for (const k in M) { U[k] = M[k].clone(); U[k].clippingPlanes = null; }
-U.steel = new THREE.MeshStandardMaterial({ color: 0x8d93a0, roughness: 0.38, metalness: 0.95 });
-U.lam = new THREE.MeshStandardMaterial({ color: 0x5b616d, roughness: 0.5, metalness: 0.9 });
-U.magnet = new THREE.MeshStandardMaterial({ color: 0x24262c, roughness: 0.45, metalness: 0.6 });
-U.pcb = new THREE.MeshStandardMaterial({ color: 0x0f6b4a, roughness: 0.55, metalness: 0.1 });
-U.chip = new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.4 });
-U.cell = new THREE.MeshPhysicalMaterial({ color: 0x1fa08a, roughness: 0.35, clearcoat: 0.6 });
-U.filter = new THREE.MeshStandardMaterial({ color: 0xe9edf5, roughness: 0.9, side: THREE.DoubleSide });
-U.red = new THREE.MeshStandardMaterial({ color: 0xd23b3b, roughness: 0.5 });
-U.black = new THREE.MeshStandardMaterial({ color: 0x1b1c20, roughness: 0.55 });
-U.white = new THREE.MeshStandardMaterial({ color: 0xdfe3ea, roughness: 0.4 });
-U.impeller = new THREE.MeshPhysicalMaterial({ color: 0x8f7bff, roughness: 0.3, metalness: 0.25, clearcoat: 0.8, side: THREE.DoubleSide });
-U.cut = new THREE.MeshStandardMaterial({ color: 0x9aa2b8, roughness: 0.6, side: THREE.DoubleSide });
-U.tint = new THREE.MeshPhysicalMaterial({ color: 0x9d8bff, roughness: 0.08, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.6 });
-{ // perforated shroud
-  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#000';
-  for (const [x, y] of [[32, 32], [96, 96]]) { g.beginPath(); g.arc(x, y, 21, 0, 7); g.fill(); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(20, 15); t.anisotropy = 8;
-  U.perf = new THREE.MeshStandardMaterial({ color: 0xb9c0cd, roughness: 0.3, metalness: 0.95, side: THREE.DoubleSide, alphaMap: t, alphaTest: 0.5 });
-}
-const cutFaces = [];
-function face(group, w, h, z, y) { const m = mesh(new THREE.PlaneGeometry(w, h), U.cut); m.rotation.y = Math.PI / 2; m.position.set(-0.0048, y, z); group.add(m); cutFaces.push(m); return m; }
-function frame(group, w, h, z, y, t) { face(group, w, t, z, y + h / 2 - t / 2); face(group, w, t, z, y - h / 2 + t / 2); face(group, t, h, z - w / 2 + t / 2, y); face(group, t, h, z + w / 2 - t / 2, y); }
-const cyl = (r0, r1, h, m, y = 0, seg = 40, open = false) => { const o = mesh(new THREE.CylinderGeometry(r0, r1, h, seg, 1, open), m); o.position.y = y; return o; };
-const tube = (pts, r, m, seg = 40) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), seg, r, 16, false), m);
-let _r2 = 77; const rnd = () => { _r2 = (Math.imul(_r2, 1664525) + 1013904223) >>> 0; return _r2 / 4294967296; };
-
-// ---------- carpet ----------
-{
-  const NF = 26000, fg = new THREE.ConeGeometry(0.0011, 0.009, 3, 1, true); fg.translate(0, 0.0045, 0);
-  const f = new THREE.InstancedMesh(fg, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), NF); const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
-  for (let i = 0; i < NF; i++) { const x = (rnd() - 0.5) * 0.62, z = -0.13 + rnd() * 0.52; e.set((rnd() - 0.5) * 0.7, rnd() * 3, (rnd() - 0.5) * 0.7); q.setFromEuler(e); const s = 0.8 + rnd() * 0.5; m4.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(s, s, s)); f.setMatrixAt(i, m4); c.set([0x4a5270, 0x566084, 0x3f4662, 0x626d92][i % 4]); f.setColorAt(i, c); }
-  f.receiveShadow = true; scene.add(f);
-  const base = mesh(new THREE.BoxGeometry(0.625, 0.003, 0.525), new THREE.MeshStandardMaterial({ color: 0x20284a, roughness: 1 })); base.position.set(0, 0, 0.13); base.receiveShadow = true; scene.add(base);
-}
-
-// ---------- floor head ----------
-const head = new THREE.Group();
-{
-  const shell = rbox(0.27, 0.05, 0.12, 0.018, M.body); shell.position.set(0, HEAD_Y + 0.004, HEAD_Z); head.add(shell);
-  frame(head, 0.126, 0.056, HEAD_Z, HEAD_Y + 0.004, 0.0035);
-  const stripe = mesh(new THREE.BoxGeometry(0.272, 0.008, 0.004), M.accent); stripe.position.set(0, HEAD_Y + 0.012, HEAD_Z + 0.066); head.add(stripe);
-  const bumper = mesh(new THREE.BoxGeometry(0.268, 0.007, 0.006), M.rubber); bumper.position.set(0, HEAD_Y - 0.012, HEAD_Z + 0.066); head.add(bumper);
-  for (const x of [-0.11, 0.11]) { const w = cyl(0.014, 0.014, 0.012, M.rubber); w.rotation.z = Math.PI / 2; w.position.set(x, 0.018, HEAD_Z - 0.045); head.add(w); }
-  for (let i = 0; i < 6; i++) { const l = mesh(new THREE.BoxGeometry(0.012, 0.004, 0.002), M.glow.clone()); l.material.clippingPlanes = CLIP; l.position.set(-0.1 + i * 0.04, HEAD_Y + 0.002, HEAD_Z + 0.0655); head.add(l); }
-  // small brush motor + belt (typical layout)
-  const bm = cyl(0.012, 0.012, 0.05, U.steel); bm.rotation.z = Math.PI / 2; bm.position.set(-0.07, HEAD_Y + 0.006, HEAD_Z - 0.032); head.add(bm);
-  const bc = cyl(0.0125, 0.0125, 0.012, U.copper); bc.rotation.z = Math.PI / 2; bc.position.set(-0.056, HEAD_Y + 0.006, HEAD_Z - 0.032); head.add(bc);
-  const belt = tube([[-0.118, 0.052, HEAD_Z - 0.034], [-0.118, 0.043, HEAD_Z + 0.026], [-0.118, 0.012, HEAD_Z + 0.026], [-0.118, 0.032, HEAD_Z - 0.034]], 0.0022, U.black); head.add(belt);
-  const neckC = new THREE.CatmullRomCurve3([[0, 0.062, 0.022], [0, 0.076, 0.002], [0, 0.092, -0.036], [0, 0.112, -0.07], [0, 0.146, -0.085]].map(p => new THREE.Vector3(...p)));
-  head.add(mesh(new THREE.TubeGeometry(neckC, 60, WAND_R + 0.0012, 40, false), U.tint));
-  for (let i = 0; i < 17; i++) { const u = 0.1 + i / 16 * 0.68, rr = mesh(new THREE.TorusGeometry(WAND_R + 0.0016, 0.0011, 8, 48), U.body); rr.position.copy(neckC.getPointAt(u)); rr.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), neckC.getTangentAt(u)); head.add(rr); }
-  const col = mesh(new THREE.TorusGeometry(0.0225, 0.0035, 10, 48), U.accent); col.position.copy(neckC.getPointAt(0.05)); col.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), neckC.getTangentAt(0.05)); head.add(col);
-}
-part(head, [0, -0.02, 0.32]);
-const brush = new THREE.Group();
-{
-  const core = cyl(0.0155, 0.0155, 0.236, U.black); core.rotation.z = Math.PI / 2; brush.add(core);
-  for (const x of [-0.121, 0.121]) { const e = cyl(0.009, 0.009, 0.008, U.chrome); e.rotation.z = Math.PI / 2; e.position.x = x; brush.add(e); }
-  const NT = 62, H = 4, bg = new THREE.CylinderGeometry(0.0013, 0.0019, 0.013, 6), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-  for (let h = 0; h < H; h++) {
-    const inst = new THREE.InstancedMesh(bg, h % 2 ? U.accent : U.bristle, NT);
-    for (let i = 0; i < NT; i++) { const x = -0.113 + i * 0.226 / (NT - 1); const a = Math.abs(x) * 17 + h * Math.PI / 2; e.set(a, 0, 0); q.setFromEuler(e); m4.compose(new THREE.Vector3(x, 0.0215 * Math.cos(a), 0.0215 * Math.sin(a)), q, new THREE.Vector3(1, 1, 1)); inst.setMatrixAt(i, m4); }
-    inst.castShadow = true; brush.add(inst);
-  }
-  brush.position.set(0, 0.031, HEAD_Z + 0.025);
-}
-part(brush, [0, -0.04, 0.42]);
-
-// ---------- wand ----------
-const wand = new THREE.Group();
-{
-  const len = 0.76 - 0.1;
-  const tb = mesh(new THREE.CylinderGeometry(WAND_R, WAND_R, len, 48, 1, true), M.alu); tb.position.set(0, 0.1 + len / 2, WAND_Z); wand.add(tb);
-  const inn = mesh(new THREE.CylinderGeometry(WAND_R - 0.002, WAND_R - 0.002, len, 48, 1, true), M.body); inn.position.copy(tb.position); wand.add(inn);
-  for (const s of [-1, 1]) face(wand, 0.003, len, WAND_Z + s * (WAND_R - 0.0008), 0.1 + len / 2);
-
-  wand.add(tube([[0, 0.742, WAND_Z], [0.003, 0.768, WAND_Z + 0.001], [0.016, 0.784, WAND_Z + 0.016], [0.034, 0.786, -0.046], [0.0435, 0.785, -0.022]], 0.0125, U.tint, 60));
-  { const o = mesh(new THREE.TorusGeometry(0.013, 0.002, 10, 40), U.accent); o.position.set(0.0425, 0.785, -0.025); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0.37, 0, 0.93).normalize()); wand.add(o); }
-  for (const y of [0.135, 0.33, 0.52, 0.735]) { const c = mesh(new THREE.TorusGeometry(WAND_R + 0.002, 0.003, 10, 48), U.accent); c.rotation.x = Math.PI / 2; c.position.set(0, y, WAND_Z); wand.add(c); }
-}
-part(wand, [0, 0, -0.18]);
-
-// ---------- cyclone bin (clear, so it stays whole when the rest is cut) ----------
-const bin = new THREE.Group();
-{
-  bin.add(cyl(BIN_R, BIN_R, BIN_Y1 - BIN_Y0, U.clear, (BIN_Y0 + BIN_Y1) / 2, 96, true));
-  const bot = cyl(BIN_R, BIN_R - 0.002, 0.005, U.body, BIN_Y0 - 0.003, 96); bin.add(bot);
-  const ring = (r, t, m, y) => { const o = mesh(new THREE.TorusGeometry(r, t, 12, 96), m); o.rotation.x = Math.PI / 2; o.position.y = y; bin.add(o); };
-  ring(BIN_R, 0.004, U.accent, BIN_Y0); ring(BIN_R, 0.0035, U.body, BIN_Y1); ring(BIN_R, 0.0012, U.steel, BIN_Y0 + 0.055);
-  bin.add(cyl(0.024, 0.024, 0.098, U.perf, BIN_Y1 - 0.055, 64, true));
-  for (const y of [BIN_Y1 - 0.004, BIN_Y1 - 0.104]) bin.add(cyl(0.0255, 0.0255, 0.006, U.black, y, 64, true));
-  bin.add(cyl(0.0255, 0.037, 0.02, U.accent, BIN_Y1 - 0.117, 64, true)); // skirt that keeps dust down
-  for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283 + 0.4; const l = mesh(new THREE.BoxGeometry(0.0012, 0.006, 0.004), U.steel); l.position.set(BIN_R * Math.cos(a), BIN_Y0 + 0.055, BIN_R * Math.sin(a)); bin.add(l); }
-  const lat = rbox(0.022, 0.03, 0.008, 0.004, U.accent); lat.position.set(0, BIN_Y0 + 0.012, BIN_R + 0.006); bin.add(lat);
-  const hinge = cyl(0.004, 0.004, 0.03, U.steel); hinge.rotation.z = Math.PI / 2; hinge.position.set(0, BIN_Y0 - 0.002, -BIN_R - 0.003); bin.add(hinge);
-}
-part(bin, [0.0, -0.1, 0.25]);
-// dust pile: lumpy top, clumps and hair
-const pile = new THREE.Group(), pileTop = new THREE.Group(), pileSide = new THREE.Group(), pileCut = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0.62);
-{
-  const R = BIN_R - 0.003, nz = (x, z) => 0.5 + 0.22 * Math.sin(x * 130 + 1) * Math.cos(z * 110) + 0.16 * Math.sin(x * 260 + z * 210) + 0.12 * Math.cos(z * 330 - x * 90);
-  const g = new THREE.RingGeometry(0.0004, R, 96, 22); g.rotateX(-Math.PI / 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, 0.62 + 0.55 * nz(p.getX(i), p.getZ(i))); g.computeVertexNormals();
-  const n = 96, sv = [], si = []; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, x = R * Math.cos(a), z = R * Math.sin(a); sv.push(x, 0, z, x, 0.62 + 0.55 * nz(x, z), z); if (i < n) { const k = i * 2; si.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
-  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sv, 3)); sg.setIndex(si); sg.computeVertexNormals();
-  U.pile.side = THREE.DoubleSide; U.pile.color.set(0x7a6c5d); pile.add(mesh(g, U.pile), mesh(sg, U.pile)); pile.position.y = BIN_Y0; scene.add(pile);
-  const NB = 700, b = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.0021, 0), new THREE.MeshStandardMaterial({ roughness: 1 }), NB), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
-  for (let i = 0; i < NB; i++) { const r = R * Math.sqrt(rnd()), a = rnd() * 6.283, s = 0.4 + rnd() * rnd() * 2; e.set(rnd() * 6, rnd() * 6, rnd() * 6); q.setFromEuler(e); const x = r * Math.cos(a) * 0.97, z = r * Math.sin(a) * 0.97; m4.compose(new THREE.Vector3(x, 0.55 * (nz(x, z) - 0.5) * 0.02, z), q, new THREE.Vector3(s, s * 0.7, s)); b.setMatrixAt(i, m4); c.set([0x8a7a68, 0x6b645c, 0x9c948a, 0x54493f, 0xb3a998, 0x5c6a96][i % 6]); b.setColorAt(i, c); }
-  pileTop.add(b);
-  // packed clumps against the clear wall, revealed as the pile rises
-  { const sm = new THREE.MeshStandardMaterial({ roughness: 1, clippingPlanes: [pileCut] }), NS = 900, w = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.0022, 0), sm, NS);
-    for (let i = 0; i < NS; i++) { const a = rnd() * 6.283, s = 0.5 + rnd() * 1.1, r = R * 0.985, y = rnd() * 0.05; e.set(rnd() * 6, rnd() * 6, rnd() * 6); q.setFromEuler(e); m4.compose(new THREE.Vector3(r * Math.cos(a), y, r * Math.sin(a)), q, new THREE.Vector3(s, s, s)); w.setMatrixAt(i, m4); c.set([0x8a7a68, 0x6b645c, 0x9c948a, 0x54493f, 0x7a6c5d, 0x5c6a96][i % 6]).multiplyScalar(0.85); w.setColorAt(i, c); }
-    pileSide.add(w); pileSide.position.y = BIN_Y0; scene.add(pileSide); }
-  const hm = [0x2c2622, 0x6d4d33, 0xb9a27c].map(h => new THREE.MeshStandardMaterial({ color: h, roughness: 0.8 }));
-  for (let i = 0; i < 26; i++) { const a = rnd() * 6.283, r = R * 0.8 * Math.sqrt(rnd()); let x = r * Math.cos(a), z = r * Math.sin(a), d = rnd() * 6; const pts = []; for (let k = 0; k < 6; k++) { pts.push(new THREE.Vector3(x, 0.002 + rnd() * 0.005, z)); d += (rnd() - 0.5) * 2.4; x += Math.cos(d) * 0.007; z += Math.sin(d) * 0.007; const l = Math.hypot(x, z); if (l > R * 0.93) { x *= R * 0.93 / l; z *= R * 0.93 / l; } } pileTop.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.00035, 5, false), hm[i % 3])); }
-  scene.add(pileTop);
-}
-parts.push({ obj: pile, base: pile.position.clone(), dir: new THREE.Vector3(0, -0.1, 0.25) });
-
-// ---------- motor unit: filter, impeller, brushless motor, board ----------
-const MOT_Y0 = 0.81, MOT_Y1 = 0.95, MOT_R = 0.05;
-const motor = new THREE.Group(); // outer shell only
-{
-  motor.add(cyl(MOT_R, MOT_R, MOT_Y1 - MOT_Y0, M.body, (MOT_Y0 + MOT_Y1) / 2, 72, true)); motor.add(cyl(MOT_R - 0.003, MOT_R - 0.003, MOT_Y1 - MOT_Y0, M.rubber, (MOT_Y0 + MOT_Y1) / 2, 72, true));
-  for (const s of [-1, 1]) face(motor, 0.0032, MOT_Y1 - MOT_Y0, s * (MOT_R - 0.0015), (MOT_Y0 + MOT_Y1) / 2);
-  motor.add(cyl(MOT_R - 0.006, MOT_R, 0.008, M.body, MOT_Y1 + 0.004, 72)); face(motor, 2 * MOT_R - 0.004, 0.008, 0, MOT_Y1 + 0.004);
-  const NV = 34; for (let i = 0; i < NV; i++) { const a = i / NV * Math.PI * 2; const v = mesh(new THREE.BoxGeometry(0.0022, 0.03, 0.0032), M.glow.clone()); v.material = M.rubber; v.position.set(Math.cos(a) * (MOT_R + 0.0004), MOT_Y1 - 0.026, Math.sin(a) * (MOT_R + 0.0004)); v.rotation.y = -a; motor.add(v); }
-  for (const y of [MOT_Y0 + 0.004, MOT_Y1 - 0.048]) { const r = mesh(new THREE.TorusGeometry(MOT_R + 0.0005, 0.0025, 10, 72), M.accent); r.rotation.x = Math.PI / 2; r.position.y = y; motor.add(r); }
-}
-part(motor, [0, 0.52, 0]);
-const filt = new THREE.Group();
-{
-  const NP = 44, v = [], ix = []; for (let i = 0; i <= NP * 2; i++) { const a = i / (NP * 2) * Math.PI * 2, r = i % 2 ? 0.029 : 0.043; v.push(r * Math.cos(a), -0.008, r * Math.sin(a), r * Math.cos(a), 0.008, r * Math.sin(a)); if (i < NP * 2) { const k = i * 2; ix.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); const gg = g.toNonIndexed(); gg.computeVertexNormals(); filt.add(mesh(gg, U.filter));
-  for (const y of [-0.009, 0.009]) { const r = mesh(new THREE.RingGeometry(0.026, 0.0455, 72), U.accent); r.rotation.x = -Math.PI / 2; r.position.y = y; filt.add(r); }
-  filt.position.y = MOT_Y0 + 0.014;
-}
-part(filt, [0, 0.09, 0]);
-const stator = new THREE.Group(); // laminated core with 6 wound teeth
-{
-  const y0 = 0.872, hS = 0.03, R0 = 0.034;
-  for (let i = 0; i < 15; i++) { const o = cyl(R0 + (i % 2 ? 0.0005 : 0), R0 + (i % 2 ? 0.0005 : 0), hS / 15, i % 2 ? U.steel : U.lam, y0 + (i + 0.5) * hS / 15, 64, true); stator.add(o); }
-  for (const y of [y0, y0 + hS]) { const r = mesh(new THREE.RingGeometry(0.0285, R0, 64), Object.assign(U.lam.clone(), { side: THREE.DoubleSide })); r.rotation.x = -Math.PI / 2; r.position.y = y; stator.add(r); }
-  for (let i = 0; i < 6; i++) { const h = new THREE.Group(); h.rotation.y = i / 6 * Math.PI * 2 + 0.52; const t = mesh(new THREE.BoxGeometry(0.018, hS, 0.006), U.lam); t.position.set(0.022, y0 + hS / 2, 0); h.add(t);
-    for (let k = 0; k < 9; k++) { const c = mesh(new THREE.TorusGeometry(0.0072, 0.00115, 7, 30), U.copper); c.scale.set(1, 2.75, 1); c.rotation.y = Math.PI / 2; c.position.set(0.0165 + k * 0.00135, y0 + hS / 2, 0); h.add(c); } stator.add(h); }
-  // control board
-  stator.add(cyl(0.036, 0.036, 0.0018, U.pcb, 0.928, 64));
-  for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; const c = mesh(new THREE.BoxGeometry(0.007, 0.003, 0.006), U.chip); c.position.set(0.026 * Math.cos(a), 0.9305, 0.026 * Math.sin(a)); c.rotation.y = -a; stator.add(c); }
-  for (const [x, z] of [[0.012, 0.01], [0.012, -0.008]]) { stator.add(Object.assign(cyl(0.0045, 0.0045, 0.012, U.cell, 0.935, 24), {})); stator.children.at(-1).position.set(x, 0.935, z); const tp = cyl(0.0042, 0.0042, 0.0006, U.steel, 0, 24); tp.position.set(x, 0.9413, z); stator.add(tp); }
-  for (const s of [-1, 0, 1]) stator.add(tube([[0.02, 0.904, s * 0.008 + 0.012], [0.034, 0.915, s * 0.008 + 0.012], [0.03, 0.927, s * 0.008 + 0.012]], 0.0011, [U.red, U.white, U.black][s + 1], 16));
-}
-part(stator, [0, 0.34, 0]);
-const fan = new THREE.Group(); // impeller + rotor, one spinning piece
-{
-  const D = 0.0; fan.add(cyl(0.003, 0.003, 0.092, U.chrome, 0.037, 24));
-  fan.add(cyl(0.0115, 0.0115, 0.03, U.steel, 0.042, 40)); for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283; const g = new THREE.CylinderGeometry(0.0125, 0.0125, 0.028, 16, 1, true, a, 1.25); const m = mesh(g, i % 2 ? U.magnet : U.accent); m.position.y = 0.042; fan.add(m); }
-  for (const y of [0.02, 0.064]) { const b = mesh(new THREE.TorusGeometry(0.0058, 0.0026, 12, 36), U.chrome); b.rotation.x = Math.PI / 2; b.position.y = y; fan.add(b); }
-  fan.add(cyl(0.041, 0.041, 0.0018, U.impeller, 0.007, 72)); const top = mesh(new THREE.RingGeometry(0.017, 0.041, 72), U.tint); top.rotation.x = -Math.PI / 2; top.position.y = -0.0085; fan.add(top);
-  fan.add(cyl(0.0095, 0.006, 0.015, U.chrome, -0.001, 32)); { const n = mesh(new THREE.SphereGeometry(0.006, 24, 16), U.chrome); n.position.y = -0.0085; fan.add(n); }
-  for (let i = 0; i < 11; i++) { const g = new THREE.PlaneGeometry(1, 1, 16, 1), p = g.attributes.position; for (let k = 0; k < p.count; k++) { const u = p.getX(k) + 0.5, v = p.getY(k) + 0.5; const r = 0.009 + u * 0.0315, a = i / 11 * 6.283 - 1.0 * u; p.setXYZ(k, r * Math.cos(a), -0.008 + v * 0.0145, r * Math.sin(a)); } g.computeVertexNormals(); fan.add(mesh(g, U.impeller)); }
-  fan.position.y = 0.848;
-}
-part(fan, [0, 0.2, 0]);
-
-// ---------- handle + battery ----------
-const handle = new THREE.Group();
-{
-  handle.add(tube([[0, MOT_Y1 - 0.006, -0.043], [0, 1.0, -0.066], [0, 1.02, -0.11], [0, 0.985, -0.155], [0, 0.92, -0.168], [0, 0.845, -0.165]], 0.0145, U.body, 60));
-  handle.add(tube([[0, 1.032, -0.095], [0, 1.017, -0.142], [0, 0.965, -0.179], [0, 0.9, -0.184]], 0.0075, U.rubber, 40)); // soft grip
-  const trig = rbox(0.01, 0.03, 0.01, 0.003, U.accent); trig.position.set(0, 0.955, -0.143); trig.rotation.x = 0.35; handle.add(trig);
-  const bat = rbox(0.064, 0.112, 0.056, 0.012, M.body); bat.position.set(0, 0.785, -0.155); handle.add(bat); frame(handle, 0.062, 0.118, -0.155, 0.785, 0.003);
-  for (const x of [-0.019, 0.001, 0.021]) for (const z of [-0.0115, 0.0115]) { const c = cyl(0.0092, 0.0092, 0.066, U.cell, 0.776, 32); c.position.x = x; c.position.z = -0.155 + z; handle.add(c); const t = cyl(0.0088, 0.0092, 0.002, U.steel, 0.81, 32); t.position.x = x; t.position.z = -0.155 + z; handle.add(t); const n = cyl(0.0035, 0.0035, 0.002, U.chrome, 0.812, 20); n.position.x = x; n.position.z = -0.155 + z; handle.add(n); }
-  for (const z of [-0.0115, 0.0115]) { const s = mesh(new THREE.BoxGeometry(0.048, 0.0008, 0.006), U.chrome); s.position.set(0.001, 0.8135, -0.155 + z); handle.add(s); }
-  const bms = mesh(new THREE.BoxGeometry(0.05, 0.0016, 0.036), U.pcb); bms.position.set(0, 0.823, -0.155); handle.add(bms);
-  for (let i = 0; i < 4; i++) { const c = mesh(new THREE.BoxGeometry(0.006, 0.003, 0.005), U.chip); c.position.set(-0.016 + i * 0.011, 0.8253, -0.15 + (i % 2) * -0.012); handle.add(c); }
-  handle.add(tube([[0.004, 0.825, -0.14], [0.004, 0.838, -0.1], [0.004, 0.85, -0.055], [0.004, 0.9, -0.041], [0.004, 0.924, -0.03]], 0.0016, U.red, 40)); handle.add(tube([[0.009, 0.825, -0.14], [0.009, 0.833, -0.1], [0.009, 0.845, -0.054], [0.009, 0.9, -0.0425], [0.009, 0.924, -0.027]], 0.0016, U.black, 40));
-  const led = mesh(new THREE.BoxGeometry(0.03, 0.004, 0.002), U.glow); led.position.set(-0.012, 0.84, -0.1245); handle.add(led);
-  const bridge = rbox(0.05, 0.03, 0.08, 0.01, M.body); bridge.position.set(0, 0.835, -0.085); handle.add(bridge); face(handle, 0.082, 0.003, -0.085, 0.8505); face(handle, 0.082, 0.003, -0.085, 0.8195);
-}
-part(handle, [0, 0.1, -0.3]);
-
-// ---------- particles ----------
-let _rs = 20261228; Math.random = () => { _rs = (Math.imul(_rs, 1664525) + 1013904223) >>> 0; return _rs / 4294967296; };
-const ND = 1300;
-const dustG = new THREE.DodecahedronGeometry(0.0015, 0);
-U.dust.color.set(0xffffff); const dust = new THREE.InstancedMesh(dustG, U.dust, ND); dust.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(dust);
-{ const pal=[0x8a7a68,0x6b645c,0x9c948a,0x54493f,0x7d7064,0xb3a998]; const c=new THREE.Color(); for(let i=0;i<ND;i++){ c.set(pal[i%pal.length]); dust.setColorAt(i,c);} dust.instanceColor.needsUpdate=true; }
-const dseed = []; for (let i = 0; i < ND; i++) dseed.push({ ph: Math.random(), x0: (Math.random() - 0.5) * 0.22, z0: HEAD_Z + 0.09 + Math.random() * 0.14, s: 0.6 + Math.random() * 0.9, r: 0.8 + Math.random() * 0.2, z: 0.35 + Math.pow(Math.random(), 2) * 1.9, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 6.3, Math.random() * 6.3, Math.random() * 6.3)), sx: 0.6 + Math.random() * 0.8 });
-const NA = 120;
-const airG = new THREE.CylinderGeometry(0.0006, 0.0017, 1, 6); airG.translate(0, 0.5, 0);
-const air = new THREE.InstancedMesh(airG, M.air, NA); air.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(air);
-const aseed = []; for (let i = 0; i < NA; i++) aseed.push({ ph: Math.random(), ang: (i / NA) * Math.PI * 2 * 3.1, el: Math.random() });
-const NC = 90; // clean air out of the motor
-const clean = new THREE.InstancedMesh(airG, M.air, NC); clean.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(clean);
-const cseed = []; for (let i = 0; i < NC; i++) cseed.push({ ph: Math.random(), a: Math.random() * Math.PI * 2 });
-
-const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpS = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), vA = new THREE.Vector3(), vB = new THREE.Vector3();
-const lerp3 = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
-// dust path, u in 0..1, d = seed
-function dustPos(u, d, exp) {
-  const ex = exp;
-  if (u < 0.12) { const k = u / 0.12; const a = [d.x0, 0.011, d.z0], b = [d.x0 * 0.5, 0.02, HEAD_Z + 0.03]; const p = lerp3(a, b, k * k); p[1] += 0.01 * Math.sin(k * 3.14); return addExp(p, [0, -0.02, 0.32], ex); }
-  if (u < 0.2) { const k = (u - 0.12) / 0.08; const a = [d.x0 * 0.5, 0.02, HEAD_Z + 0.03], b = [0, 0.1, WAND_Z]; return addExp(lerp3(a, b, k), [0, -0.02, 0.2], ex); }
-  if (u < 0.42) { const k = (u - 0.2) / 0.22; const r = WAND_R * 0.55 * d.r; const a = k * 20 + d.ph * 6; return addExp([r * Math.cos(a), 0.1 + k * 0.66, WAND_Z + r * Math.sin(a)], [0, 0, -0.18], ex); }
-  if (u < 0.47) { const k = (u - 0.42) / 0.05; const a = [0, 0.76, WAND_Z], b = [BIN_R - 0.01, 0.776, -0.02]; return addExp(lerp3(a, b, k), [0, 0, -0.1], ex); }
-  if (u < 0.86) { const k = (u - 0.47) / 0.39; const ang = -Math.PI / 2 + 0.3 + k * 11 * Math.PI + d.ph * 6.283; const r = (BIN_R - 0.006) * (0.9 + 0.1 * k) * (0.95 + 0.05 * d.r); const y = 0.775 - k * (0.775 - BIN_Y0 - 0.02) + 0.012 * (d.r - 0.9) * 10 * (1 - k); return addExp([r * Math.cos(ang), y, r * Math.sin(ang)], [0, -0.1, 0.25], ex); }
-  const k = (u - 0.86) / 0.14; const ang = -Math.PI / 2 + 0.3 + 11 * Math.PI + d.ph * 6.283 + k * 2; const r = (BIN_R - 0.008) * (1 - 0.6 * k * d.r); const y = BIN_Y0 + 0.02 + (S.pileH - 0.018) * k; return addExp([r * Math.cos(ang), y, r * Math.sin(ang)], [0, -0.1, 0.25], ex);
-}
-function addExp(p, dir, e) { return [p[0] + dir[0] * e, p[1] + dir[1] * e, p[2] + dir[2] * e]; }
-
-// ---------- state ----------
-const S = { brush: 1, fan: 1, flow: 1, airPush: 0, cleanOut: 0, cutX: 2, exp: 0, pileH: 0.006, dustVis: 1 };
-let brushA = 0, fanA = 0, flowT = 0, tPrev = 0;
-function applyState(time) {
-  brush.rotation.x = -brushA;
-  fan.rotation.y = fanA;
-  cutPlane.constant = S.cutX;
-  for (const pr of parts) pr.obj.position.copy(pr.base).addScaledVector(pr.dir, S.exp);
-  pile.scale.y = S.pileH; pile.position.y = BIN_Y0 - 0.1 * S.exp; pileTop.position.set(0, BIN_Y0 + S.pileH * 0.9 - 0.1 * S.exp, 0.25 * S.exp); pileSide.position.set(0, BIN_Y0 - 0.1 * S.exp, 0.25 * S.exp); pileCut.constant = BIN_Y0 - 0.1 * S.exp + S.pileH * 0.88;
-  const cutOn = S.cutX < 0; for (const f of cutFaces) f.visible = cutOn;
-  // dust
-  for (let i = 0; i < ND; i++) {
-    const d = dseed[i]; const u = ((flowT * 0.32 * d.s + d.ph) % 1 + 1) % 1;
-    const p = dustPos(u, d, S.exp);
-    const sc = S.dustVis * (u > 0.97 ? (1 - u) / 0.03 : 1) * d.z;
-    tmpM.compose(vA.set(p[0], p[1], p[2]), d.q, tmpS.set(sc * d.sx, sc, sc / d.sx)); dust.setMatrixAt(i, tmpM);
-  }
-  dust.instanceMatrix.needsUpdate = true;
-  // air push: streaks from the room converging to the nozzle
-  for (let i = 0; i < NA; i++) {
-    const a = aseed[i]; const u = ((flowT * 0.5 + a.ph) % 1 + 1) % 1;
-    const R = 0.42 * (1 - u) + 0.03; const ang = a.ang; const y = 0.012 + a.el * 0.22 * (1 - u);
-    const cx = 0, cz = HEAD_Z + 0.07;
-    const px = cx + R * Math.cos(ang), pz = cz + Math.abs(R * Math.sin(ang)) * 0.9 + 0.0, py = y;
-    const nx = cx + (R - 0.05) * Math.cos(ang), nz = cz + Math.abs((R - 0.05) * Math.sin(ang)) * 0.9, ny = 0.012 + a.el * 0.22 * (1 - u - 0.12);
-    vA.set(px, py, pz); vB.set(nx - px, ny - py, nz - pz); const L = vB.length(); vB.normalize(); tmpQ.setFromUnitVectors(up, vB);
-    const vis = S.airPush * Math.sin(Math.PI * Math.min(1, u * 1.1));
-    tmpM.compose(vA, tmpQ, tmpS.set(vis, L * vis + 0.0001, vis)); air.setMatrixAt(i, tmpM);
-  }
-  air.instanceMatrix.needsUpdate = true;
-  // clean air: up the shroud, through the fan, out of the vents
-  for (let i = 0; i < NC; i++) {
-    const c = cseed[i]; const u = ((flowT * 0.6 + c.ph) % 1 + 1) % 1; let p0, p1;
-    if (u < 0.5) { const k = u / 0.5; p0 = [0.012 * Math.cos(c.a), BIN_Y1 - 0.11 + k * 0.15, 0.012 * Math.sin(c.a)]; p1 = [p0[0], p0[1] + 0.03, p0[2]]; }
-    else { const k = (u - 0.5) / 0.5; const r = 0.03 + k * 0.16; const y = MOT_Y0 + 0.09 + k * 0.02; p0 = [r * Math.cos(c.a), y, r * Math.sin(c.a)]; p1 = [(r + 0.035) * Math.cos(c.a), y, (r + 0.035) * Math.sin(c.a)]; }
-    p0 = addExp(p0, [0, 0.22, 0], S.exp); p1 = addExp(p1, [0, 0.22, 0], S.exp);
-    vA.set(...p0); vB.set(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]); const L = vB.length(); vB.normalize(); tmpQ.setFromUnitVectors(up, vB);
-    const vis = S.cleanOut * Math.sin(Math.PI * u);
-    tmpM.compose(vA, tmpQ, tmpS.set(vis, L * vis + 0.0001, vis)); clean.setMatrixAt(i, tmpM);
-  }
-  clean.instanceMatrix.needsUpdate = true;
-}
-
-// ---------- Reel timeline ----------
-const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
-const seg = (t, a, b) => ease((t - a) / (b - a));
-const CAPS = [
-  [0.0, 3.0, 'Your vacuum<br><b>doesn\'t suck</b>'],
-  [3.0, 6.0, 'The air around it<br><b>pushes dirt in</b>'],
-  [6.0, 9.0, 'A <b>fan</b> just lowers<br>the pressure inside'],
-  [9.0, 12.0, 'The spin flings dust<br><b>to the wall</b>'],
-  [12.0, 13.4, 'Inside a<br><b>bagless vacuum</b>'],
-];
-const END_T = 13.4, DUR = 16.0;
-function camAt(t) {
-  const K = [
-    [0.0, [0.30, 0.80, 0.50], [0, 0.73, 0]],
-    [0.6, [0.42, 0.84, 0.60], [0, 0.73, 0]],
-    [2.6, [0.55, 0.82, 0.76], [0, 0.70, 0]],
-    [3.6, [0.58, 0.30, 0.78], [0, 0.06, 0.08]],
-    [6.0, [0.46, 0.22, 0.64], [0, 0.05, 0.08]],
-    [7.0, [0.46, 1.02, 0.62], [0, 0.88, 0]],
-    [9.0, [0.40, 1.00, 0.54], [0, 0.88, 0]],
-    [9.8, [0.42, 0.78, 0.58], [0, 0.70, 0]],
-    [12.0, [0.52, 0.76, 0.68], [0, 0.69, 0]],
-    [13.4, [1.50, 1.02, 2.02], [0, 0.60, 0]],
-    [16.0, [1.58, 1.06, 2.12], [0, 0.60, 0]],
-  ];
-  let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
-  const [ta, pa, qa] = K[i], [tb, pb, qb] = K[i + 1]; const u = ease((t - ta) / (tb - ta));
-  const l = (a, b) => a.map((v, k) => v + (b[k] - v) * u);
-  return [l(pa, pb), l(qa, qb)];
-}
-function stateAt(t) {
-  S.cutX = 0.10 - 0.105 * seg(t, 0.0, 0.5);
-  S.airPush = seg(t, 3.2, 3.8) * (1 - seg(t, 5.8, 6.3));
-  S.cleanOut = seg(t, 6.2, 6.8) * (1 - seg(t, 8.8, 9.3));
-  S.exp = 0.11 * seg(t, END_T - 1.3, END_T + 0.6);
-  S.dustVis = 1 - seg(t, END_T - 1.3, END_T - 0.6);
-  S.pileH = 0.006 + 0.03 * seg(t, 0, 12.5);
-  S.flowRate = 1.0;
-}
-let curCap = -1;
-function captionAt(t) {
-  const cap = document.getElementById('cap'), end = document.getElementById('end');
-  let idx = -1; CAPS.forEach((c, i) => { if (t >= c[0] && t < c[1]) idx = i; });
-  if (idx !== curCap) { curCap = idx; if (idx >= 0) { document.getElementById('capt').innerHTML = CAPS[idx][2].split('<br>').map(x => '<span>' + x + '</span>').join(''); cap.style.display = 'block'; } else cap.style.display = 'none'; }
-  end.style.display = t >= END_T + 0.5 ? 'flex' : 'none';
-  end.style.opacity = Math.min(1, (t - END_T - 0.5) / 0.3);
-}
-window.renderAt = (t) => {
-  const dt = t - tPrev; tPrev = t;
-  stateAt(t);
-  brushA += dt * 60; fanA += dt * 45; flowT += dt * 1.0;
-  applyState(t);
-  const [p, q] = camAt(t); camera.position.set(...p); camera.lookAt(...q);
-  captionAt(t);
-  renderer.render(scene, camera);
-  return true;
-};
-
-// ---------- interactive page ----------
-const TXT = {
-  air: ['Air push', 'A vacuum doesn\'t pull dirt. The fan lowers the air pressure inside the machine, and the normal air pressure of the room pushes air through the carpet and into the nozzle, carrying the dirt with it.', 'Source: Wikipedia, "Vacuum cleaner".'],
-  brush: ['Brush', 'A spinning brush roll in the floor head beats the carpet and loosens dirt so the moving air can carry it away.', 'Typical design, shown simplified.'],
-  fan: ['Motor + fan', 'An electric motor spins a fan, and that lowers the pressure inside. The air passes a filter first, then leaves through the vents. Shown here slowed down.', 'Source: Wikipedia, "Vacuum cleaner". Layout simplified.'],
-  battery: ['Battery', 'Cordless vacuums run on rechargeable cells. Here six cells feed a small control board, and the board drives the motor.', 'Typical design, shown simplified.'],
-  whole: ['The whole machine', 'Follow the dirt: floor head, up the tube, around the bin. The dust stays in the bin and the cleaner air goes on to the filter, the fan and the vents.', '3D model built by ToolStack. Typical bagless stick vacuum, not a real brand or model.'],
-  cyclone: ['Cyclone', 'In a bagless vacuum the air enters the bin along the wall, so it spins. Dust is too heavy to follow the tight curve: it hits the wall and falls to the bottom, while cleaner air leaves through the centre.', 'Sources: Wikipedia, "Vacuum cleaner" and "Cyclonic separation".'],
-};
-if (!RENDER) {
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true; controls.minDistance = 0.22; controls.maxDistance = 6;
-  const tgt = { airPush: 0, cleanOut: 0 }, cur = { airPush: 0, cleanOut: 0 };
-  let mode = 'cyclone', cut = 1, exp = 0, expS = 0, on = true, pw = 1, fly = null, dustK = 1, pileT = 12;
-  // [direction from target, target, height that must fit between the text and the buttons]
-  const VIEWS = { cyclone: [[0.62, 0.22, 0.80], [0, 0.715, -0.03], 0.27], air: [[0.66, 0.36, 0.72], [0, 0.07, 0.09], 0.24], brush: [[0.72, 0.30, 0.66], [0.01, 0.045, 0.07], 0.15], fan: [[0.66, 0.26, 0.74], [0, 0.885, -0.02], 0.20], battery: [[0.86, 0.26, 0.30], [0, 0.80, -0.13], 0.17], whole: [[0.62, 0.24, 0.80], [0, 0.52, 0], 1.12], apart: [[0.80, 0.18, 0.72], [0, 0.60, 0], 1.42] };
-  function pose(k) {
-    const [d, t, h] = VIEWS[k]; const top = document.getElementById('info').offsetHeight, bot = document.getElementById('ui').offsetHeight; const free = Math.max(0.35, (innerHeight - (innerWidth > 800 ? 40 : top) - bot) / innerHeight);
-    const tan = Math.tan(15 * Math.PI / 180), dist = Math.max(h / free / (2 * tan), h * 0.95 / (2 * tan * camera.aspect));
-    const shift = ((bot - (innerWidth > 800 ? 40 : top)) / 2 / innerHeight) * dist * 2 * tan; const T = new THREE.Vector3(...t); T.y -= shift;
-    return [new THREE.Vector3(...d).normalize().multiplyScalar(dist).add(T), T];
-  }
-  function go(k, now) { const [p, t] = pose(k); if (now) { camera.position.copy(p); controls.target.copy(t); controls.update(); fly = null; } else fly = { from: camera.position.clone(), fromT: controls.target.clone(), to: p, toT: t, k: 0 }; }
-  const say = t => { document.querySelector('#info h1').textContent = t[0]; document.getElementById('ptxt').textContent = t[1]; document.getElementById('psrc').textContent = t[2]; };
-  function setMode(m, now) {
-    mode = m; document.querySelectorAll('#steps button').forEach(b => b.classList.toggle('on', b.dataset.s === m));
-    say(TXT[m]); tgt.airPush = m === 'air' ? 1 : 0; tgt.cleanOut = m === 'fan' || m === 'whole' ? 1 : 0;
-    if (exp > 0) { exp = 0; document.getElementById('exp').value = 0; } go(m, now);
-  }
-  document.querySelectorAll('#steps button').forEach(b => b.onclick = () => setMode(b.dataset.s));
-  const pb = document.getElementById('power'); pb.onclick = () => { on = !on; pb.classList.toggle('on', on); pb.textContent = on ? 'Turn off' : 'Turn on'; };
-  document.getElementById('cut').oninput = e => cut = +e.target.value;
-  document.getElementById('exp').oninput = e => { const v = +e.target.value; if (exp === 0 && v > 0) { document.querySelectorAll('#steps button').forEach(b => b.classList.remove('on')); go('apart'); } exp = v; };
-  controls.addEventListener('start', () => fly = null);
-  setMode('cyclone', true); say(['Inside a bagless vacuum', 'It is running. Tap a part, drag to turn, pinch or scroll to zoom.', '3D model built by ToolStack. Typical bagless stick vacuum, not a real brand or model.']); go('cyclone', true);
-  const clock = new THREE.Clock();
-  renderer.setAnimationLoop(() => {
-    const dt = Math.min(clock.getDelta(), 0.05); const e1 = Math.min(1, dt * 4);
-    pw += ((on ? 1 : 0) - pw) * Math.min(1, dt * 2.2); dustK += ((on && exp < 0.02 ? 1 : 0) - dustK) * e1; expS += (exp - expS) * Math.min(1, dt * 8); if (on) pileT += dt;
-    for (const k in tgt) cur[k] += (tgt[k] * dustK - cur[k]) * e1;
-    S.airPush = cur.airPush; S.cleanOut = cur.cleanOut; S.cutX = 0.15 - 0.155 * cut; S.exp = expS * 0.55; S.dustVis = dustK; S.pileH = 0.006 + 0.03 * Math.min(1, pileT / 45);
-    brushA += dt * pw * (mode === 'brush' ? 7 : 14); fanA += dt * pw * (mode === 'fan' ? 9 : 22); flowT += dt * pw * (mode === 'brush' ? 0.45 : 0.8);
-    U.glow.color.setHex(on ? 0x5ad1ff : 0x1c2a33);
-    if (fly) { fly.k = Math.min(1, fly.k + dt * 1.3); const u = ease(fly.k); camera.position.lerpVectors(fly.from, fly.to, u); controls.target.lerpVectors(fly.fromT, fly.toT, u); if (fly.k >= 1) fly = null; }
-    applyState(0); controls.update(); renderer.render(scene, camera);
-  });
-  addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); go(exp > 0 ? 'apart' : mode, true); });
-} else {
-  window.ready = true;
-}
-</script>
+<svg id="ln"><line stroke="#35D6FF" stroke-width="4"/><circle r="9" fill="#35D6FF"/></svg><div id="tag"></div>
+<div id="end"><img src="avatar.png" alt=""><div><div class="f">+ FOLLOW</div><div class="s">Next: inside a hair clipper</div></div></div>
+<script type="module" src="./main.js"></script>
 </body>
 </html>
