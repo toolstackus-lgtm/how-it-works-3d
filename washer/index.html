@@ -4,492 +4,69 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Inside a washing machine, in 3D</title>
+<meta name="description" content="Interactive 3D cutaway of a front-loading washing machine: tap 15 real parts, run a wash, heat, drain and spin, lift out the concrete weight and pull the whole machine apart. Free, no login.">
 <style>
-  html,body{margin:0;height:100%;background:#05060a;overflow:hidden;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff}
-  canvas{display:block}
-  #ui{position:fixed;left:0;right:0;bottom:0;padding:12px 12px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(5,6,10,.92) 30%);display:flex;flex-direction:column;gap:10px}
-  .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-  button{font:600 15px Inter,system-ui,sans-serif;color:#fff;background:#1a1d2b;border:1px solid #33384f;border-radius:999px;padding:10px 16px}
-  button.on{background:linear-gradient(90deg,#0282FD,#7537FC);border-color:transparent}
-  label{font:500 13px Inter,system-ui,sans-serif;color:#b8bccc;display:flex;align-items:center;gap:10px;justify-content:center}
-  input[type=range]{width:55%}
-  #info{position:fixed;top:0;left:0;right:0;padding:calc(14px + env(safe-area-inset-top)) 16px 12px;background:linear-gradient(rgba(5,6,10,.95) 60%,transparent)}
-  #info h1{font:800 20px Inter,system-ui,sans-serif;margin:0 0 4px}
-  #info p{font:400 14px/1.35 Inter,system-ui,sans-serif;margin:0;color:#d6d8e2}
-  #info small{display:block;margin-top:4px;color:#8a8fa3;font-size:11px}
-  #cap{position:fixed;left:0;right:0;top:240px;text-align:center;display:none;pointer-events:none}
+  :root{--bg:#05070A;--panel:#11161D;--line:#242c37;--muted:#A7B0BC;--yel:#FFD21F;--cy:#35D6FF}
+  html,body{margin:0;height:100%;background:#05070A;overflow:hidden;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff}
+  canvas{display:block;touch-action:none}
+  #info{position:fixed;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top)) 14px 18px;background:linear-gradient(rgba(5,7,10,.97) 84%,rgba(5,7,10,0));pointer-events:none}
+  #info h1{font:800 20px/1.2 Inter,system-ui,sans-serif;margin:0 0 4px;letter-spacing:-.2px}
+  #info p{font:400 14px/1.4 Inter,system-ui,sans-serif;margin:0;color:#e4e7ec}
+  #info p.f{margin-top:5px;color:#fff;font-weight:600}
+  #info p.f:empty{display:none}
+  #info small{display:block;margin-top:5px;color:var(--muted);font-size:11px;line-height:1.35}
+  #nav{display:flex;align-items:center;gap:8px;margin-top:8px;pointer-events:auto;font:600 13px Inter,system-ui,sans-serif;color:var(--muted)}
+  #nav button{padding:7px 14px;font-size:15px;line-height:1}
+  #nav b{color:var(--cy);font-weight:700}
+  #ui{position:fixed;left:0;right:0;bottom:0;padding:14px 10px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(rgba(5,7,10,0),rgba(5,7,10,.95) 18%);display:flex;flex-direction:column;gap:8px}
+  .row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+  button{font:600 14px Inter,system-ui,sans-serif;color:#fff;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 13px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  button.on{background:var(--yel);color:#05070A;border-color:var(--yel)}
+  button.act{color:var(--cy);border-color:rgba(53,214,255,.45)}
+  button.act.on{background:var(--cy);color:#05070A;border-color:var(--cy)}
+  .sl{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  label{font:500 12px Inter,system-ui,sans-serif;color:var(--muted);display:flex;align-items:center;gap:8px}
+  input[type=range]{width:92px;accent-color:var(--yel)}
+  .dot{position:fixed;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;box-sizing:border-box;border:2px solid var(--cy);background:rgba(5,7,10,.8);color:#fff;font:700 11px/18px Inter,system-ui,sans-serif;text-align:center;pointer-events:none;will-change:transform}
+  .dot.seen{background:var(--cy);color:#05070A}
+  .dot.sel{border-color:#fff;box-shadow:0 0 0 4px rgba(53,214,255,.35)}
+  .hd{display:none}
+  @media(min-width:801px){
+    #info{right:auto;width:310px;top:20px;left:20px;padding:18px 20px;background:rgba(17,22,29,.93);border:1px solid var(--line);border-radius:16px}
+    #info h1{font-size:25px;margin-bottom:8px}#info p{font-size:15.5px}#info p.f{margin-top:8px}#info small{font-size:12px;margin-top:8px}#nav{margin-top:12px}
+    #ui{left:auto;right:20px;top:20px;bottom:auto;width:238px;padding:16px;background:rgba(17,22,29,.93);border:1px solid var(--line);border-radius:16px;gap:12px}
+    #ui .row{justify-content:flex-start}#ui .row button{flex:1 1 auto}
+    .sl{flex-direction:column;gap:10px}label{justify-content:space-between}input[type=range]{width:130px}
+    .hd{display:block;font:700 11px Inter,system-ui,sans-serif;color:var(--muted);letter-spacing:.8px;text-transform:uppercase;margin-bottom:-4px}
+    .dot{width:26px;height:26px;margin:-13px 0 0 -13px;font-size:12px;line-height:22px}
+  }
+  body.render #ui,body.render #info,body.render .dot{display:none}
+  #cap{position:fixed;left:0;right:0;top:236px;text-align:center;display:none;pointer-events:none}
   #cap div{display:flex;flex-direction:column;align-items:center;gap:8px}
-  #cap span{display:inline-block;font:800 50px/1.15 Inter,sans-serif;letter-spacing:-0.3px;padding:8px 22px;border-radius:16px;background:rgba(10,12,20,.88);text-transform:uppercase}
-  #cap b{color:#FFD43B}
-  #end{position:fixed;left:70px;right:70px;top:230px;display:none;pointer-events:none;background:#fff;border-radius:34px;padding:26px 30px;align-items:center;gap:26px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
-  #end img{width:120px;height:120px;border-radius:50%}
-  #end .f{display:inline-block;font:800 40px Inter,sans-serif;color:#fff;padding:8px 22px;border-radius:14px;background:linear-gradient(90deg,#0282FD,#7537FC)}
-  #end .s{margin-top:10px;font:800 36px/1.15 Inter,sans-serif;color:#111;text-transform:uppercase}
-  #info{pointer-events:none;background:linear-gradient(rgba(5,6,10,.92) 82%,transparent)}
-  @media(min-width:801px){#info{right:auto;width:320px;margin:20px;padding:18px 20px;background:rgba(8,10,20,.66);border:1px solid rgba(255,255,255,.08);border-radius:16px}#info h1{font-size:26px;margin-bottom:8px}#info p{font-size:16px}#info small{font-size:12px}#ui{width:max-content;max-width:calc(100vw - 40px);margin:0 auto 16px;padding:14px 20px;background:rgba(8,10,20,.66);border:1px solid rgba(255,255,255,.08);border-radius:18px}}
-  @media(max-width:800px){button{padding:9px 13px;font-size:14px}#ui{gap:8px}}
-  body.render #ui,body.render #info{display:none}
+  #cap span{display:inline-block;font:800 52px/1.15 Inter,sans-serif;letter-spacing:-.4px;padding:8px 22px;border-radius:14px;background:rgba(5,7,10,.88);text-transform:uppercase}
+  #cap b{color:var(--yel)}
+  #tag{position:fixed;display:none;transform:translate(-50%,-50%);font:800 34px/1.1 Inter,sans-serif;padding:10px 20px;border-radius:14px;background:rgba(5,7,10,.88);border:3px solid var(--cy);color:#fff;white-space:nowrap}
+  #ln{position:fixed;inset:0;width:100%;height:100%;display:none}
+  #end{position:fixed;left:70px;right:70px;top:226px;display:none;pointer-events:none;background:#11161D;border:2px solid #2b3543;border-radius:30px;padding:26px 30px;align-items:center;gap:28px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+  #end img{width:124px;height:124px;border-radius:50%}
+  #end .f{display:inline-block;font:800 40px Inter,sans-serif;color:#05070A;padding:8px 22px;border-radius:12px;background:var(--yel)}
+  #end .s{margin-top:12px;font:800 42px/1.15 Inter,sans-serif;color:#fff}
 </style>
 <script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js","three/addons/":"../vendor/three/addons/"}}</script>
 </head>
 <body>
-<div id="info"><h1>Inside a washing machine</h1><p id="ptxt">Tap a step below, drag to turn, pinch to zoom.</p><small id="psrc">3D model built by ToolStack. Typical front-loader, not a real brand or model.</small></div>
+<div id="info"><h1>Inside a washing machine</h1><p id="ptxt">Loading the 3D model...</p><p class="f" id="pfact"></p><small id="psrc"></small>
+<div id="nav"><button id="prev" aria-label="Previous part">‹</button><span id="cnt"></span><button id="next" aria-label="Next part">›</button></div></div>
 <div id="ui">
-  <div class="row" id="steps">
-    <button data-s="wash" class="on">Wash</button><button data-s="heat">Heat</button><button data-s="drain">Drain</button><button data-s="spin">Spin</button><button data-s="weight">Concrete block</button>
-  </div>
-  <div class="row"><button id="power" class="on">Turn off</button></div>
-  <label>Cut open <input id="cut" type="range" min="0" max="1" step="0.01" value="1"></label>
-  <label>Pull apart <input id="exp" type="range" min="0" max="1" step="0.01" value="0"></label>
+  <span class="hd">See</span>
+  <div class="row" id="steps"><button data-s="wash">Wash</button><button data-s="heat">Heat</button><button data-s="drain">Drain</button><button data-s="spin">Spin</button><button data-s="cycle">Full cycle</button></div>
+  <span class="hd">Try</span>
+  <div class="row"><button id="block" class="act">Remove the weight</button><button id="dots" class="act on">Parts</button><button id="power">Turn off</button></div>
+  <div class="sl"><label>Cut open <input id="cut" type="range" min="0" max="1" step="0.01" value="1"></label><label>Pull apart <input id="exp" type="range" min="0" max="1" step="0.01" value="0"></label></div>
 </div>
 <div id="cap"><div id="capt"></div></div>
-<div id="end"><img src="avatar.png"><div><div class="f">+ FOLLOW</div><div class="s">for more machines<br>opened up</div></div></div>
-<script type="module">
-import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-
-const RENDER = new URLSearchParams(location.search).has('render');
-if (RENDER) document.body.classList.add('render');
-const W = RENDER ? 1080 : innerWidth, H = RENDER ? 1920 : innerHeight;
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: RENDER });
-renderer.setPixelRatio(RENDER ? 1 : Math.min(devicePixelRatio, 2));
-renderer.setSize(W, H);
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
-renderer.localClippingEnabled = true;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-document.body.prepend(renderer.domElement);
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x05060a);
-const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.75;
-
-const camera = new THREE.PerspectiveCamera(30, W / H, 0.05, 20);
-camera.position.set(1.5, 0.5, 2.0);
-
-// lights
-const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(2.5, 3, 2.5); key.castShadow = true;
-key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -1, right: 1, top: 1, bottom: -1, near: 0.5, far: 8 }); key.shadow.bias = -0.0004;
-scene.add(key);
-const rim = new THREE.DirectionalLight(0xc4c8ff, 0.55); rim.position.set(-2.5, 1.5, -2); scene.add(rim);
-const rim2 = new THREE.DirectionalLight(0x9fc4ff, 0.45); rim2.position.set(2.5, 0.2, -2.5); scene.add(rim2);
-scene.add(new THREE.HemisphereLight(0x9fb4ff, 0x080808, 0.25));
-
-// floor: dark glossy with soft spot
-{
-  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
-  const gr = g.createRadialGradient(256, 256, 10, 256, 256, 256); gr.addColorStop(0, '#1d2030'); gr.addColorStop(0.5, '#0c0e15'); gr.addColorStop(1, '#05060a');
-  g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(2.2, 64), new THREE.MeshBasicMaterial({ map: t }));
-  floor.rotation.x = -Math.PI / 2; floor.position.y = -0.453; scene.add(floor);
-  const sh = new THREE.Mesh(new THREE.CircleGeometry(2.2, 64), new THREE.ShadowMaterial({ opacity: 0.55 }));
-  sh.rotation.x = -Math.PI / 2; sh.position.y = -0.452; sh.receiveShadow = true; scene.add(sh);
-}
-
-// ---------- clipping ----------
-const cutPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 2); // clips x > constant
-const waterPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), -0.15); // clips y > level
-const CLIP = [cutPlane];
-
-// ---------- materials ----------
-function noiseTex(size, base, amp, seed = 1, colored = false) {
-  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d');
-  const img = g.createImageData(size, size); let s = seed;
-  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < size * size; i++) {
-    const v = base + (rnd() - 0.5) * amp + (rnd() < 0.02 ? -40 : 0);
-    img.data[i * 4] = v; img.data[i * 4 + 1] = v * (colored ? 0.99 : 1); img.data[i * 4 + 2] = v * (colored ? 0.95 : 1); img.data[i * 4 + 3] = 255;
-  }
-  g.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-function perfTex() {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d');
-  g.fillStyle = '#fff'; g.fillRect(0, 0, 1024, 256); g.fillStyle = '#000';
-  for (let y = 0; y < 8; y++) for (let x = 0; x < 48; x++) {
-    g.beginPath(); g.arc(x * 21.33 + (y % 2) * 10.6 + 5, y * 32 + 16, 4.2, 0, Math.PI * 2); g.fill();
-  }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 2); return t;
-}
-const M = {
-  enamel: new THREE.MeshPhysicalMaterial({ color: 0xf2f3f5, roughness: 0.32, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12, side: THREE.DoubleSide, clippingPlanes: CLIP }),
-  panelDark: new THREE.MeshPhysicalMaterial({ color: 0x16181f, roughness: 0.25, metalness: 0.2, clearcoat: 1, clippingPlanes: CLIP }),
-  chrome: new THREE.MeshStandardMaterial({ color: 0xe8ebf0, roughness: 0.12, metalness: 1, clippingPlanes: CLIP }),
-  steel: new THREE.MeshStandardMaterial({ color: 0xd9dde3, roughness: 0.22, metalness: 1, side: THREE.DoubleSide, alphaMap: perfTex(), alphaTest: 0.5, clippingPlanes: CLIP }),
-  steelSolid: new THREE.MeshStandardMaterial({ color: 0xcfd3da, roughness: 0.28, metalness: 1, side: THREE.DoubleSide, clippingPlanes: CLIP }),
-  tub: new THREE.MeshStandardMaterial({ color: 0x3a3f4b, roughness: 0.55, metalness: 0.05, side: THREE.DoubleSide, clippingPlanes: CLIP }),
-  rubber: new THREE.MeshStandardMaterial({ color: 0x23252b, roughness: 0.8, metalness: 0, side: THREE.DoubleSide, clippingPlanes: CLIP }),
-  concrete: new THREE.MeshStandardMaterial({ color: 0xb4b1a8, map: noiseTex(256, 170, 70, 7, true), roughness: 0.95, metalness: 0, emissive: 0xffb800, emissiveIntensity: 0, clippingPlanes: CLIP }),
-  copper: new THREE.MeshStandardMaterial({ color: 0xc8763a, roughness: 0.3, metalness: 1, clippingPlanes: CLIP }),
-  motor: new THREE.MeshStandardMaterial({ color: 0x5b6170, roughness: 0.35, metalness: 0.8, clippingPlanes: CLIP }),
-  heater: new THREE.MeshStandardMaterial({ color: 0x8d8f94, roughness: 0.35, metalness: 0.9, emissive: 0xff5a10, emissiveIntensity: 0, clippingPlanes: CLIP }),
-  pumpBlue: new THREE.MeshStandardMaterial({ color: 0x2f6fe0, roughness: 0.4, metalness: 0.1, clippingPlanes: CLIP }),
-  black: new THREE.MeshStandardMaterial({ color: 0x111216, roughness: 0.45, metalness: 0.3, clippingPlanes: CLIP }),
-  glass: new THREE.MeshPhysicalMaterial({ color: 0xbfd6ff, roughness: 0.03, metalness: 0, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, clippingPlanes: CLIP, envMapIntensity: 1.6 }),
-  water: new THREE.MeshPhysicalMaterial({ color: 0x2f8dff, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false, emissive: 0x0a3a80, emissiveIntensity: 0.35, clippingPlanes: [cutPlane, waterPlane] }),
-  waterTop: new THREE.MeshPhysicalMaterial({ color: 0x7cc4ff, roughness: 0.05, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false, emissive: 0x0b4a9a, emissiveIntensity: 0.4, clippingPlanes: CLIP }),
-  belt: new THREE.MeshStandardMaterial({ color: 0x1b1c20, roughness: 0.7, clippingPlanes: CLIP }),
-  hose: new THREE.MeshStandardMaterial({ color: 0x8e96a6, roughness: 0.6, clippingPlanes: CLIP }),
-};
-
-// ---------- parts registry (for pull-apart) ----------
-const parts = []; // {obj, base:Vector3, dir:Vector3}
-function part(obj, dir, parent = scene) { parent.add(obj); parts.push({ obj, base: obj.position.clone(), dir: new THREE.Vector3(...dir) }); obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return obj; }
-const mesh = (geo, mat) => new THREE.Mesh(geo, mat);
-
-// ---------- cabinet ----------
-const CW = 0.60, CH = 0.85, CD = 0.58, CY0 = -0.44; // y from -0.44 to 0.41
-const cab = new THREE.Group();
-{
-  const t = 0.01;
-  const side = (x) => { const m = mesh(new THREE.BoxGeometry(t, CH, CD), M.enamel); m.position.set(x, CY0 + CH / 2, 0); return m; };
-  const L = side(-CW / 2 + t / 2), R = side(CW / 2 - t / 2);
-  const top = mesh(new THREE.BoxGeometry(CW, 0.014, CD + 0.01), M.enamel); top.position.set(0, CY0 + CH, 0.005);
-  const back = mesh(new THREE.BoxGeometry(CW, CH, t), M.enamel); back.position.set(0, CY0 + CH / 2, -CD / 2 + t / 2);
-  const base = mesh(new THREE.BoxGeometry(CW, 0.03, CD), M.black); base.position.set(0, CY0 + 0.015, 0);
-  // front with porthole hole
-  const s = new THREE.Shape(); const fw = CW / 2, fy0 = CY0 + 0.03, fy1 = CY0 + CH - 0.1;
-  s.moveTo(-fw, fy0); s.lineTo(fw, fy0); s.lineTo(fw, fy1); s.lineTo(-fw, fy1); s.lineTo(-fw, fy0);
-  const hole = new THREE.Path(); hole.absarc(0, 0, 0.175, 0, Math.PI * 2, true); s.holes.push(hole);
-  const front = mesh(new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false, curveSegments: 64 }), M.enamel); front.position.z = CD / 2 - t;
-  // control panel
-  const cp = mesh(new THREE.BoxGeometry(CW, 0.1, 0.02), M.enamel); cp.position.set(0, CY0 + CH - 0.05, CD / 2 - 0.005);
-  const disp = mesh(new THREE.BoxGeometry(0.2, 0.045, 0.006), M.panelDark); disp.position.set(0.0, CY0 + CH - 0.05, CD / 2 + 0.007);
-  const knob = mesh(new THREE.CylinderGeometry(0.03, 0.032, 0.025, 48), M.chrome); knob.rotation.x = Math.PI / 2; knob.position.set(0.19, CY0 + CH - 0.05, CD / 2 + 0.015);
-  const drawer = mesh(new THREE.BoxGeometry(0.15, 0.06, 0.012), M.enamel); drawer.position.set(-0.2, CY0 + CH - 0.05, CD / 2 + 0.008);
-  const kick = mesh(new THREE.BoxGeometry(0.1, 0.07, 0.006), M.enamel); kick.position.set(0.19, CY0 + 0.09, CD / 2 + 0.002);
-  for (const m of [L, R, top, back, base, front, cp, disp, knob, drawer, kick]) cab.add(m);
-  // dispay digits glow
-  const dg = mesh(new THREE.PlaneGeometry(0.07, 0.022), new THREE.MeshBasicMaterial({ color: 0x5ad1ff, clippingPlanes: CLIP })); dg.position.set(0.03, CY0 + CH - 0.05, CD / 2 + 0.011); cab.add(dg);
-  cab.userData = { L, R, top, back, front, cp };
-}
-// cabinet pieces explode individually
-for (const [k, d] of [['L', [-0.45, 0, 0]], ['R', [0.45, 0, 0]], ['top', [0, 0.45, 0]], ['back', [0, 0, -0.5]]]) { const o = cab.userData[k]; cab.remove(o); part(o, d); }
-part(cab, [0, 0, 0.55]);
-
-// ---------- door ----------
-const door = new THREE.Group();
-{
-  const ring = mesh(new THREE.TorusGeometry(0.19, 0.024, 32, 96), M.enamel); door.add(ring);
-  const ring2 = mesh(new THREE.TorusGeometry(0.168, 0.01, 24, 96), M.chrome); ring2.position.z = 0.012; door.add(ring2);
-  const g = mesh(new THREE.SphereGeometry(0.2, 64, 32, 0, Math.PI * 2, 0, 0.95), M.glass); g.rotation.x = -Math.PI / 2; g.position.z = 0.14; g.scale.set(1, 0.7, 1); door.add(g);
-  const hand = mesh(new THREE.BoxGeometry(0.03, 0.09, 0.03), M.enamel); hand.position.set(0.2, 0, 0.01); door.add(hand);
-  door.position.set(0, 0, CD / 2 + 0.03);
-}
-part(door, [0, 0, 0.9]);
-
-// ---------- tub assembly (suspended: shakes in spin) ----------
-const susp = new THREE.Group(); scene.add(susp);
-const TUBR = 0.262, TZ0 = -0.2, TZ1 = 0.19, DR = 0.226, DZ0 = -0.17, DZ1 = 0.15;
-const tub = new THREE.Group();
-{
-  const shell = mesh(new THREE.CylinderGeometry(TUBR, TUBR, TZ1 - TZ0, 96, 1, true), M.tub); shell.rotation.x = Math.PI / 2; shell.position.z = (TZ0 + TZ1) / 2; tub.add(shell);
-  const backd = mesh(new THREE.CircleGeometry(TUBR, 96), M.tub); backd.position.z = TZ0; tub.add(backd);
-  const frontRing = mesh(new THREE.RingGeometry(0.16, TUBR, 96), M.tub); frontRing.position.z = TZ1; tub.add(frontRing);
-  // ribs on tub
-  for (let i = 0; i < 3; i++) { const r = mesh(new THREE.TorusGeometry(TUBR + 0.004, 0.006, 8, 96), M.tub); r.position.z = TZ0 + 0.06 + i * 0.13; tub.add(r); }
-  // sump at bottom
-  const sump = mesh(new THREE.CylinderGeometry(0.03, 0.025, 0.05, 24), M.tub); sump.position.set(-0.06, -TUBR - 0.02, 0.08); tub.add(sump);
-  // gasket bellow
-  const gas = mesh(new THREE.TorusGeometry(0.172, 0.022, 24, 96), M.rubber); gas.position.z = TZ1 + 0.06; gas.scale.z = 2.2; tub.add(gas);
-}
-part(tub, [0, 0, 0], susp);
-
-// drum (rotates)
-const drumPivot = new THREE.Group(); susp.add(drumPivot);
-const drum = new THREE.Group(); drumPivot.add(drum);
-{
-  const wall = mesh(new THREE.CylinderGeometry(DR, DR, DZ1 - DZ0, 128, 1, true), M.steel); wall.rotation.x = Math.PI / 2; wall.position.z = (DZ0 + DZ1) / 2; drum.add(wall);
-  const backd = mesh(new THREE.CircleGeometry(DR, 96), M.steelSolid); backd.position.z = DZ0; drum.add(backd);
-  const lip = mesh(new THREE.RingGeometry(0.15, DR, 96), M.steelSolid); lip.position.z = DZ1; drum.add(lip);
-  const lipT = mesh(new THREE.TorusGeometry(0.152, 0.008, 12, 96), M.chrome); lipT.position.z = DZ1; drum.add(lipT);
-  // lifters / paddles
-  for (let i = 0; i < 3; i++) {
-    const a = i * Math.PI * 2 / 3;
-    const shp = new THREE.Shape(); shp.moveTo(-0.028, 0); shp.quadraticCurveTo(0, 0.07, 0.028, 0); shp.lineTo(-0.028, 0);
-    const pg = new THREE.ExtrudeGeometry(shp, { depth: DZ1 - DZ0 - 0.02, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 3 });
-    const p = mesh(pg, M.steelSolid);
-    const holder = new THREE.Group(); holder.rotation.z = a; drum.add(holder);
-    p.position.set(0, -DR + 0.002, DZ0 + 0.01); p.rotation.z = 0; holder.add(p);
-  }
-  // spider on back
-  for (let i = 0; i < 3; i++) {
-    const arm = mesh(new THREE.BoxGeometry(0.03, DR * 0.95, 0.018), M.motor); const h = new THREE.Group(); h.rotation.z = i * Math.PI * 2 / 3; arm.position.set(0, DR * 0.47, DZ0 - 0.012); h.add(arm); drum.add(h);
-  }
-  const hub = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 32), M.motor); hub.rotation.x = Math.PI / 2; hub.position.z = DZ0 - 0.015; drum.add(hub);
-  const shaft = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.09, 24), M.chrome); shaft.rotation.x = Math.PI / 2; shaft.position.z = DZ0 - 0.06; drum.add(shaft);
-  // big pulley behind tub
-  const pul = new THREE.Group(); pul.position.z = TZ0 - 0.035;
-  const rim = mesh(new THREE.TorusGeometry(0.165, 0.012, 16, 96), M.motor); pul.add(rim);
-  for (let i = 0; i < 5; i++) { const sp = mesh(new THREE.BoxGeometry(0.018, 0.16, 0.012), M.motor); const h = new THREE.Group(); h.rotation.z = i * Math.PI * 2 / 5; sp.position.y = 0.08; h.add(sp); pul.add(h); }
-  drum.add(pul);
-}
-part(drumPivot, [0, 0, 0.42], susp);
-
-// clothes
-const clothes = [];
-{
-  const cols = [0xc8423b, 0x3b5b8c, 0xe8b931, 0xeeeeee, 0x3a9a6a, 0x8a8f99, 0x2a3550, 0xd9774a];
-  for (let i = 0; i < 7; i++) {
-    const g = new THREE.SphereGeometry(0.046, 40, 24); const p = g.attributes.position;
-    for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k); const n = 1 + 0.18 * Math.sin(x * 90 + i) * Math.cos(z * 80 + i * 2) + 0.12 * Math.sin(y * 120 + x * 40); p.setXYZ(k, x * n * 1.6, y * n * 0.32 + 0.012 * Math.sin(x * 70 + z * 50), z * n * 1.3); }
-    g.computeVertexNormals();
-    const m = mesh(g, new THREE.MeshStandardMaterial({ color: cols[i], roughness: 0.92, metalness: 0, map: noiseTex(64, 235, 30, i + 3), clippingPlanes: CLIP }));
-    m.castShadow = true; susp.add(m);
-    clothes.push({ m, off: i * 0.83 + (i % 3) * 0.4, z: DZ0 + 0.05 + ((i * 37) % 100) / 100 * (DZ1 - DZ0 - 0.1), rot: i });
-  }
-}
-
-// heater (U tube under drum)
-const heater = new THREE.Group();
-{
-  const pts = []; const y = -TUBR + 0.016;
-  for (let i = 0; i <= 40; i++) { const u = i / 40; let x, z; if (u < 0.4) { x = -0.03; z = TZ0 + 0.02 + (u / 0.4) * 0.3; } else if (u < 0.6) { const a = (u - 0.4) / 0.2 * Math.PI; x = -0.03 * Math.cos(a); z = TZ0 + 0.32 + 0.03 * Math.sin(a); } else { x = 0.03; z = TZ0 + 0.32 - ((u - 0.6) / 0.4) * 0.3; } pts.push(new THREE.Vector3(x, y, z)); }
-  const tube = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 0.0065, 12, false), M.heater); heater.add(tube);
-  const plate = mesh(new THREE.BoxGeometry(0.1, 0.05, 0.015), M.black); plate.position.set(0, y - 0.005, TZ0 - 0.005); heater.add(plate);
-}
-part(heater, [0, -0.25, 0.25], susp);
-
-// concrete counterweights (top front + front lower)
-const conc = new THREE.Group();
-{
-  const g = new THREE.BoxGeometry(0.44, 0.075, 0.1, 1, 1, 1);
-  const top = mesh(g, M.concrete); top.position.set(0, TUBR + 0.035, TZ1 - 0.02); conc.add(top);
-  const shp = new THREE.Shape(); shp.absarc(0, 0, TUBR + 0.075, Math.PI * 1.15, Math.PI * 1.85, false); shp.absarc(0, 0, TUBR + 0.005, Math.PI * 1.85, Math.PI * 1.15, true);
-  const low = mesh(new THREE.ExtrudeGeometry(shp, { depth: 0.07, bevelEnabled: false, curveSegments: 48 }), M.concrete); low.position.z = TZ1 - 0.08; conc.add(low);
-}
-part(conc, [0, 0.38, 0.1], susp);
-const concGlow = new THREE.Group(); conc.add(concGlow); concGlow.material = new THREE.MeshBasicMaterial({ color: 0xffd43b, transparent: true, opacity: 0, side: THREE.BackSide, depthWrite: false, clippingPlanes: CLIP });
-conc.children.filter(c => c.isMesh).forEach(c => { const o = new THREE.Mesh(c.geometry, concGlow.material); o.position.copy(c.position); o.scale.setScalar(1.06); concGlow.add(o); });
-const heatLight = new THREE.PointLight(0xff6a20, 0, 0.38, 1.5); heatLight.position.set(0, -TUBR + 0.04, 0); susp.add(heatLight);
-
-// motor + belt (below tub, back)
-const motorG = new THREE.Group();
-{
-  const body = mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.16, 48), M.motor); body.rotation.x = Math.PI / 2; motorG.add(body);
-  const win = mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.12, 32, 1, true), M.copper); win.rotation.x = Math.PI / 2; motorG.add(win);
-  const sp = mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.03, 24), M.chrome); sp.rotation.x = Math.PI / 2; sp.position.z = -0.095; motorG.add(sp);
-  motorG.position.set(0.0, -TUBR - 0.085, -0.03 - 0.04);
-}
-part(motorG, [0, -0.3, -0.15], susp);
-const belt = (() => {
-  const pz = TZ0 - 0.035, y0 = -TUBR - 0.085, R1 = 0.165, R2 = 0.018;
-  const pts = []; for (let i = 0; i < 64; i++) { const a = Math.PI * (0.03 + 0.94 * i / 63); pts.push(new THREE.Vector3(R1 * Math.cos(a - Math.PI / 2 + Math.PI), 0, 0)); }
-  const curve = new THREE.CatmullRomCurve3([
-    ...Array.from({ length: 40 }, (_, i) => { const a = -0.15 + (Math.PI + 0.3) * i / 39; return new THREE.Vector3(R1 * Math.cos(a), R1 * Math.sin(a), pz); }),
-    new THREE.Vector3(-R2, y0, pz), new THREE.Vector3(0, y0 - R2, pz), new THREE.Vector3(R2, y0, pz)
-  ], true);
-  return mesh(new THREE.TubeGeometry(curve, 200, 0.006, 8, true), M.belt);
-})();
-part(belt, [0, -0.1, -0.35], susp);
-
-// springs (fixed to cabinet top, stretch with shake)
-const springs = [];
-function springGeo(len) {
-  const pts = []; const turns = 9; for (let i = 0; i <= 360; i++) { const u = i / 360; const a = u * turns * Math.PI * 2; pts.push(new THREE.Vector3(0.016 * Math.cos(a), u * len, 0.016 * Math.sin(a))); }
-  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 720, 0.0028, 6, false);
-}
-for (const x of [-0.17, 0.17]) {
-  const s = mesh(springGeo(1), M.chrome); s.position.set(x, TUBR + 0.01, -0.09); scene.add(s); springs.push(s);
-  parts.push({ obj: s, base: s.position.clone(), dir: new THREE.Vector3(x * 1.5, 0.3, -0.2) }); s.castShadow = true;
-}
-// dampers (base to tub bottom)
-const dampers = [];
-for (const x of [-0.13, 0.13]) {
-  const g = new THREE.Group();
-  const body = mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.1, 24), M.black); body.position.y = 0.05; g.add(body);
-  const rod = mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.08, 16), M.chrome); rod.position.y = 0.13; g.add(rod);
-  const eye = mesh(new THREE.TorusGeometry(0.012, 0.004, 8, 24), M.chrome); eye.position.y = 0.175; g.add(eye);
-  g.position.set(x, CY0 + 0.03, 0.02); g.rotation.z = x > 0 ? -0.25 : 0.25; scene.add(g); dampers.push(g);
-  parts.push({ obj: g, base: g.position.clone(), dir: new THREE.Vector3(x * 2, -0.15, 0.15) }); g.traverse(o => o.isMesh && (o.castShadow = true));
-}
-
-// drain pump + hoses
-const pump = new THREE.Group();
-{
-  const b = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.06, 32), M.pumpBlue); b.rotation.x = Math.PI / 2; pump.add(b);
-  const imp = new THREE.Group(); for (let i = 0; i < 6; i++) { const v = mesh(new THREE.BoxGeometry(0.004, 0.028, 0.03), M.chrome); const h = new THREE.Group(); h.rotation.z = i * Math.PI / 3; v.position.y = 0.014; h.add(v); imp.add(h); } imp.position.z = 0.032; pump.add(imp); pump.userData.imp = imp;
-  const cap = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 32), M.black); cap.rotation.x = Math.PI / 2; cap.position.z = 0.05; pump.add(cap);
-  pump.position.set(-0.17, CY0 + 0.085, 0.18);
-}
-part(pump, [-0.3, -0.05, 0.35]);
-const hoseIn = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.06, -TUBR - 0.04, 0.08), new THREE.Vector3(-0.1, -TUBR - 0.1, 0.12), new THREE.Vector3(-0.17, CY0 + 0.1, 0.15)]), 40, 0.012, 12, false), M.hose);
-part(hoseIn, [-0.2, -0.1, 0.2]);
-const hoseOut = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.2, CY0 + 0.09, 0.15), new THREE.Vector3(-0.24, CY0 + 0.1, 0.0), new THREE.Vector3(-0.24, CY0 + 0.25, -0.2), new THREE.Vector3(-0.2, CY0 + 0.7, -0.27)]), 60, 0.011, 12, false), M.hose);
-part(hoseOut, [-0.3, 0, -0.3]);
-
-// water (inside tub, below level)
-const water = new THREE.Group();
-const wCyl = mesh(new THREE.CylinderGeometry(TUBR - 0.004, TUBR - 0.004, TZ1 - TZ0 - 0.01, 96, 1, false), M.water); wCyl.rotation.x = Math.PI / 2; wCyl.position.z = (TZ0 + TZ1) / 2; water.add(wCyl);
-const wTopGeo = new THREE.PlaneGeometry(1, TZ1 - TZ0 - 0.01, 40, 10); const wTop = mesh(wTopGeo, M.waterTop); wTop.rotation.x = -Math.PI / 2; wTop.position.z = (TZ0 + TZ1) / 2; water.add(wTop);
-const wTop0 = Float32Array.from(wTopGeo.attributes.position.array);
-susp.add(water);
-
-// ---------- state & animation ----------
-let drumAngle = 0, tPrev = 0;
-const S = { mode: 'wash', cut: 1, exp: 0, level: -0.15, heat: 0, conc: 0, shake: 0, pump: 0 };
-function speedFor(mode) { return mode === 'spin' ? 2 * Math.PI * 1400 / 60 / 14 : (mode === 'drain' ? 1.2 : (mode === 'weight' ? 0.6 : 2.0)); } // spin shown slowed (14x) so eye can follow
-function applyState(time, dt) {
-  // drum
-  drumAngle += S.speed * dt;
-  drumPivot.rotation.z = -drumAngle;
-  // spin factor for clothes
-  const sp = S.spinF;
-  for (const c of clothes) {
-    const sector = Math.PI * 2 / 3;
-    const u = (((drumAngle + c.off) % sector) + sector) % sector / sector; // 0..1
-    // tumble path in tub frame: carried from bottom (-90deg) up to ~+20deg, then falls
-    let ax, ay;
-    const R = DR - 0.055;
-    if (u < 0.62) { const a = -Math.PI / 2 - (u / 0.62) * (Math.PI * 0.62); ax = R * Math.cos(a); ay = R * Math.sin(a); }
-    else { const k = (u - 0.62) / 0.38; const a0 = -Math.PI / 2 - Math.PI * 0.62; const x0 = R * Math.cos(a0), y0 = R * Math.sin(a0); const x1 = -0.03, y1 = -R; ax = x0 + (x1 - x0) * k; ay = y0 + (y1 - y0) * (k * k); }
-    // spin: stuck to wall, rotating
-    const as = -drumAngle + c.off * 2.3; const bx = (DR - 0.04) * Math.cos(as), by = (DR - 0.04) * Math.sin(as);
-    c.m.position.set(ax * (1 - sp) + bx * sp, ay * (1 - sp) + by * sp, c.z);
-    c.m.rotation.set(c.rot + time * 0.8 * (1 - sp), c.rot * 2 + time * 0.6 * (1 - sp), as * sp + (1 - sp) * c.rot);
-    if (S.rest > 0) { const i = clothes.indexOf(c), n = clothes.length, a = -Math.PI / 2 + ((i % 4) - 1.5) * 0.3, rr = DR - 0.055 - 0.045 * (i % 3), e = S.rest; c.m.position.x += (rr * Math.cos(a) - c.m.position.x) * e; c.m.position.y += (rr * Math.sin(a) - c.m.position.y) * e; }
-  }
-  // water
-  const lv = S.level;
-  waterPlane.constant = lv; water.visible = lv > -TUBR + 0.005;
-  const hw = Math.sqrt(Math.max(TUBR * TUBR - lv * lv, 0)) - 0.004;
-  wTop.position.y = lv; wTop.scale.x = 2 * hw;
-  const p = wTopGeo.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = wTop0[i * 3], y = wTop0[i * 3 + 1]; p.setZ(i, 0.004 * Math.sin(x * 18 + time * 4) * Math.cos(y * 25 + time * 3)); }
-  p.needsUpdate = true;
-  M.heater.emissiveIntensity = S.heat * (4.0 + 0.6 * Math.sin(time * 6));
-  M.concrete.emissiveIntensity = S.conc * (0.9 + 0.25 * Math.sin(time * 7)); concGlow.material.opacity = S.conc * 0.85; concGlow.visible = S.conc > 0.01; heatLight.intensity = S.heat * 1.6;
-  pump.userData.imp.rotation.z = time * 30 * S.pump;
-  // shake (suspension)
-  const sh = S.shake; susp.position.set(sh * 0.006 * Math.sin(time * 37), sh * 0.008 * Math.sin(time * 41 + 1), 0);
-  for (const s of springs) { const top = CY0 + CH - 0.012, bot = TUBR + 0.01 + susp.position.y; s.position.y = bot + S.exp * 0.3; s.scale.y = top - bot; }
-  // cut
-  cutPlane.constant = S.cutX;
-  // explode
-  for (const pr of parts) { pr.obj.position.copy(pr.base).addScaledVector(pr.dir, S.exp); }
-  for (const s of springs) s.position.y = TUBR + 0.01 + susp.position.y + S.exp * 0.3;
-}
-
-// ---------- render (Reel) timeline ----------
-const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
-const seg = (t, a, b) => ease((t - a) / (b - a));
-const CAPS = [
-  [0.0, 3.0, 'Many washers hide a<br><b>55 lb concrete block</b>'],
-  [3.0, 5.6, 'It calms the shaking<br>when the <b>drum spins</b>'],
-  [5.6, 8.4, 'Paddles lift your clothes<br>and <b>drop</b> them'],
-  [8.4, 10.8, 'A <b>heater</b> under the drum<br>warms the water'],
-  [10.8, 13.4, 'Then it spins up to<br><b>1,400 times a minute</b>'],
-  [13.4, 13.9, 'Inside a<br><b>washing machine</b>'],
-];
-const END_T = 13.4, DUR = 16.0;
-function camAt(t) {
-  // keyframes: [time, pos, target]
-  const K = [
-    [0.0, [0.4, 0.1, 2.9], [0, 0.1, 0]],
-    [0.45, [1.55, 0.35, 2.25], [0, 0.1, 0]],
-    [1.6, [1.5, 0.7, 1.75], [0, 0.17, 0.0]],
-    [3.0, [1.3, 0.95, 1.35], [0, 0.22, 0.05]],
-    [5.6, [1.65, 0.35, 1.45], [0, 0.07, 0]],
-    [8.4, [1.45, 0.1, 1.3], [0, -0.05, -0.02]],
-    [10.8, [1.75, 0.4, 1.65], [0, 0.08, 0]],
-    [13.4, [2.2, 0.75, 2.75], [0, 0.12, 0]],
-    [16.0, [2.45, 0.9, 3.05], [0, 0.12, 0]],
-  ];
-  let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
-  const [ta, pa, qa] = K[i], [tb, pb, qb] = K[i + 1]; const u = ease((t - ta) / (tb - ta));
-  const lerp = (a, b) => a.map((v, k) => v + (b[k] - v) * u);
-  return [lerp(pa, pb), lerp(qa, qb)];
-}
-function stateAt(t) {
-  // cut: sweep in the opener
-  S.cutX = 0.32 - 0.33 * seg(t, 0.02, 0.4);
-  S.exp = 0.42 * seg(t, END_T - 0.3, END_T + 1.2);
-  S.conc = seg(t, 0.7, 1.1) * (1 - seg(t, 5.2, 5.6));
-  S.heat = seg(t, 8.5, 9.0) * (1 - seg(t, 10.6, 11.0));
-  const spinF = seg(t, 10.9, 11.6) * (1 - seg(t, END_T + 0.2, END_T + 1.0));
-  S.spinF = spinF;
-  // opener: drum spins fast already for energy, then slows to wash
-  const openSpin = 1 - seg(t, 1.6, 3.0);
-  S.spinF = Math.max(spinF, openSpin);
-  S.speed = 2.0 + (speedFor('spin') - 2.0) * Math.max(spinF, openSpin * 0.8);
-  S.shake = Math.max(spinF, openSpin * 0.7, 0.6 * seg(t, 3.2, 3.6) * (1 - seg(t, 5.3, 5.6)));
-  S.level = (-0.13) - (0.16) * seg(t, 10.6, 11.6);
-  if (t < 3.0) S.level = -0.27 + 0.0 * t; // dry while spinning opener
-  if (t >= 3.0 && t < 5.6) S.level = -0.27 + 0.14 * seg(t, 4.4, 5.6);
-  S.pump = seg(t, 10.6, 10.8) * (1 - seg(t, 11.8, 12));
-  if (t > END_T) S.level = -0.3;
-}
-let curCap = -1;
-function captionAt(t) {
-  const cap = document.getElementById('cap'), end = document.getElementById('end');
-  let idx = -1; CAPS.forEach((c, i) => { if (t >= c[0] && t < c[1]) idx = i; });
-  if (idx !== curCap) { curCap = idx; if (idx >= 0) { document.getElementById('capt').innerHTML = CAPS[idx][2].split('<br>').map(x => '<span>' + x + '</span>').join(''); cap.style.display = 'block'; } else cap.style.display = 'none'; }
-  end.style.display = t >= END_T + 0.5 ? 'flex' : 'none';
-  end.style.opacity = Math.min(1, (t - END_T - 0.5) / 0.3);
-}
-window.renderAt = (t) => {
-  const steps = Math.max(1, Math.round((t - tPrev) * 240));
-  const dt = (t - tPrev) / steps;
-  for (let k = 0; k < steps; k++) { stateAt(tPrev + dt * (k + 1)); drumAngle += S.speed * dt; }
-  drumAngle -= S.speed * 0; // integrated above
-  tPrev = t;
-  const sp0 = S.speed; S.speed = 0; applyState(t, 0); S.speed = sp0;
-  const [p, q] = camAt(t); camera.position.set(...p); camera.lookAt(...q);
-  captionAt(t);
-  renderer.render(scene, camera);
-  return renderer.domElement.toDataURL('image/jpeg', 0.92);
-};
-
-// ---------- interactive page ----------
-const TXT = {
-  wash: ['Wash', 'The drum turns slowly back and forth. Paddles on the inside wall lift your clothes and drop them, which pushes water and detergent through the fabric.', 'Source: Wikipedia, "Washing machine" (front-loader section).'],
-  heat: ['Heat', 'Many front-loaders fill with cold water and warm it with an electric heater element under the drum. Some can heat water close to boiling (up to about 95 °C / 203 °F).', 'Source: Wikipedia, "Washing machine".'],
-  drain: ['Drain', 'A small electric pump at the bottom pushes the dirty water out through the drain hose.', 'Typical design, shown simplified.'],
-  spin: ['Spin', 'Home front-loaders usually spin at 1,000 to 1,400 turns a minute. Your clothes are pressed against the drum and the water flies out through the holes. Shown here slowed down.', 'Source: Wikipedia, "Washing machine".'],
-  weight: ['The concrete block', 'Many front-loaders carry a concrete counterweight of about 25 kg (55 lb) on the tub. The heavy tub hangs on springs and sits on dampers, so the weight keeps the spinning drum from shaking the machine.', 'Sources: Wikipedia, "Washing machine"; New Atlas, 4 Aug 2017 (Nottingham Trent University).'],
-};
-if (!RENDER) {
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(0, -0.02, 0); controls.enableDamping = true; controls.minDistance = 0.8; controls.maxDistance = 9;
-  const portrait = innerHeight > innerWidth; camera.position.set(portrait ? 1.9 : 1.35, portrait ? 0.6 : 0.45, portrait ? 3.1 : 1.7); controls.target.set(0, portrait ? -0.06 : -0.02, 0);
-  { const off = portrait ? [-0.16, 0, 0.1] : [0, -0.1, 0], k = portrait ? 1 : 1.13, o = new THREE.Vector3(...off); camera.position.sub(controls.target).multiplyScalar(k).add(controls.target).add(o); controls.target.add(o); } controls.update();
-  let mode = 'wash'; let cut = 1, exp = 0; const tgt = { level: -0.13, heat: 0, conc: 0, shake: 0, spinF: 0, speed: 2.0, pump: 0 };
-  const cur = { ...tgt }; let on = true, pw = 1, rest = 0, wt = 0, expS = 0, home = 0;
-  const FAR = e => 1 + 0.75 * e;
-  const pb = document.getElementById('power'); pb.onclick = () => { on = !on; pb.classList.toggle('on', on); pb.textContent = on ? 'Turn off' : 'Turn on'; };
-  function setMode(m) {
-    mode = m; document.querySelectorAll('#steps button').forEach(b => b.classList.toggle('on', b.dataset.s === m));
-    const t = TXT[m]; document.querySelector('#info h1').textContent = t[0]; document.getElementById('ptxt').textContent = t[1]; document.getElementById('psrc').textContent = t[2];
-    Object.assign(tgt, { level: -0.13, heat: 0, conc: 0, shake: 0, spinF: 0, speed: 2.0, pump: 0 });
-    if (m === 'heat') Object.assign(tgt, { heat: 1, speed: 1.0 });
-    if (m === 'drain') Object.assign(tgt, { level: -0.3, pump: 1, speed: 0.8 });
-    if (m === 'spin') Object.assign(tgt, { level: -0.3, spinF: 1, shake: 1, speed: speedFor('spin') });
-    if (m === 'weight') Object.assign(tgt, { conc: 1, spinF: 1, shake: 0.8, speed: speedFor('spin') * 0.8, level: -0.3 });
-  }
-  document.querySelectorAll('#steps button').forEach(b => b.onclick = () => setMode(b.dataset.s));
-  document.getElementById('cut').oninput = e => cut = +e.target.value;
-  document.getElementById('exp').oninput = e => exp = +e.target.value;
-  setMode('wash'); document.querySelector('#info h1').textContent = 'Inside a washing machine'; document.getElementById('ptxt').textContent = 'Tap a step below, drag to turn, pinch to zoom.'; document.getElementById('psrc').textContent = '3D model built by ToolStack. Typical front-loader, not a real brand or model.';
-  const clock = new THREE.Clock(); let time = 0;
-  renderer.setAnimationLoop(() => {
-    const dt = Math.min(clock.getDelta(), 0.05); time += dt;
-    for (const k in tgt) { const r = k === 'level' ? 1.2 : 3; cur[k] += (tgt[k] - cur[k]) * Math.min(1, dt * r); }
-    pw += ((on ? 1 : 0) - pw) * Math.min(1, dt * 1.6); rest += ((on ? 0 : 1) - rest) * Math.min(1, dt * (on ? 4 : 1.8)); wt += dt * pw;
-    Object.assign(S, cur); S.speed = cur.speed * pw; S.shake = cur.shake * pw; S.pump = cur.pump; S.heat = cur.heat * pw; S.spinF = cur.spinF; S.rest = rest;
-    // pull the camera back while the parts spread, keeping the angle the visitor chose
-    const e0 = expS; expS += (exp - expS) * Math.min(1, dt * 8); const f = FAR(expS) / FAR(e0); camera.position.sub(controls.target).multiplyScalar(f).add(controls.target);
-    S.cutX = 0.32 - 0.33 * cut; S.exp = expS * 0.8;
-    applyState(wt, dt); controls.update(); renderer.render(scene, camera);
-  });
-  addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-} else {
-  window.ready = true;
-}
-</script>
+<svg id="ln"><line stroke="#35D6FF" stroke-width="4"/><circle r="9" fill="#35D6FF"/></svg><div id="tag"></div>
+<div id="end"><img src="avatar.png" alt=""><div><div class="f">+ FOLLOW</div><div class="s">Next: inside a vacuum cleaner</div></div></div>
+<script type="module" src="./main.js"></script>
 </body>
 </html>
