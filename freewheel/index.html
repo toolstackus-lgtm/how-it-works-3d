@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Inside a bike freewheel, in 3D</title>
+<meta name="description" content="Interactive 3D cutaway of a bike freewheel: pedal and watch the spring-loaded pawls lock into the ratchet teeth, stop pedaling and watch them slide over the teeth and tick, hear the ticks get faster with the wheel, and pull it apart. 12 labeled parts you can tap. Free, no login.">
+<style>
+  :root{--bg:#05070A;--panel:#11161D;--line:#242c37;--muted:#A7B0BC;--yel:#FFD21F;--cy:#35D6FF;--red:#FF6B6B}
+  html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 45%,#151b24 0%,#090c11 55%,#05070A 100%);overflow:hidden;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff}
+  canvas{display:block;touch-action:none}
+  #info{position:fixed;top:0;left:0;right:0;padding:calc(12px + env(safe-area-inset-top)) 16px 16px;background:linear-gradient(rgba(5,7,10,.97) 82%,rgba(5,7,10,0));pointer-events:none}
+  #info h1{font:800 20px/1.2 Inter,system-ui,sans-serif;margin:0 0 4px}
+  #info p{font:400 14px/1.42 Inter,system-ui,sans-serif;margin:0;color:#e4e7ec}
+  #info small{display:block;margin-top:6px;color:var(--muted);font-size:11px;line-height:1.35}
+  #ui{position:fixed;left:0;right:0;bottom:0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(rgba(5,7,10,0),rgba(5,7,10,.95) 20%);display:flex;flex-direction:column;gap:8px}
+  .row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+  button{font:600 14px Inter,system-ui,sans-serif;color:#fff;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 13px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  button.on{background:var(--yel);color:#05070A;border-color:var(--yel)}
+  button.act{color:var(--cy);border-color:rgba(53,214,255,.45)}
+  button.act.on{background:var(--cy);color:#05070A;border-color:var(--cy)}
+  .sl{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+  label{font:500 12px Inter,system-ui,sans-serif;color:var(--muted);display:flex;align-items:center;gap:8px}
+  input[type=range]{width:112px;accent-color:var(--yel)}
+  .lb{position:fixed;left:0;top:0;transform:translate(-50%,0);pointer-events:none;text-align:center;font:800 14px/1.1 Inter,system-ui,sans-serif;padding:6px 11px;border-radius:10px;background:rgba(5,7,10,.86);border:1.5px solid;white-space:nowrap;display:none;letter-spacing:.4px}
+  .lb small{display:block;margin-top:3px;font:600 11px Inter,system-ui,sans-serif;color:#e4e7ec;letter-spacing:0}
+  @media(min-width:801px){
+    #info{right:auto;width:300px;top:20px;left:20px;padding:18px 20px;background:rgba(17,22,29,.93);border:1px solid var(--line);border-radius:16px}
+    #info h1{font-size:24px;margin-bottom:8px}#info p{font-size:15px}#info small{font-size:12px}
+    #ui{left:auto;right:20px;top:20px;bottom:auto;width:238px;padding:16px;background:rgba(17,22,29,.93);border:1px solid var(--line);border-radius:16px;gap:12px}
+    #ui .row{justify-content:flex-start}#ui .row button{flex:1 1 auto}
+    .sl{flex-direction:column;gap:10px}label{justify-content:space-between}input[type=range]{width:130px}
+    .hd{display:block !important;font:700 11px Inter,system-ui,sans-serif;color:var(--muted);letter-spacing:.8px;text-transform:uppercase;margin-bottom:-4px}
+    .lb{font-size:16px}.lb small{font-size:12px}
+  }
+  .hd{display:none}
+  .mob{display:none}
+  @media(max-width:800px){button{font-size:13px;padding:7px 10px}#ui{gap:6px;padding-top:8px}.row{gap:5px;flex-wrap:nowrap}.sl{display:none}.mob{display:inline-block}}
+  #dots{position:fixed;inset:0;pointer-events:none}
+  .dot{position:fixed;left:0;top:0;height:24px;padding:0;border-radius:12px;font:800 11px/1 Inter,system-ui,sans-serif;color:#e9eef4;background:rgba(5,7,10,.9);border:1.5px solid rgba(53,214,255,.75);pointer-events:auto;display:none;align-items:center;gap:6px;transform:translate(-50%,-50%);white-space:nowrap}
+  .dot b{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin:0 1px;border-radius:50%;background:var(--cy);color:#05070A;font:800 11px/1 Inter,system-ui,sans-serif}
+  .dot span{display:none;padding-right:9px;font:700 12px/1 Inter,system-ui,sans-serif}
+  .dot.pill span{display:inline}
+  .dot.pill.L{transform:translate(-100%,-50%)}.dot.pill.R{transform:translate(0,-50%)}
+  .dot.sel{border-color:var(--yel)}.dot.sel b{background:var(--yel)}
+  #lead{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+  #lead line{stroke:rgba(53,214,255,.55);stroke-width:1.2}#lead circle{fill:var(--cy)}
+  @media(max-width:800px){body.parts #ui>*:not(#pnav){display:none !important}body.parts #pnav{display:flex}#pclose{font-size:13px !important}}
+  #ptag{position:fixed;left:0;top:0;pointer-events:none;display:none;font:800 12px/1 Inter,system-ui,sans-serif;color:var(--yel);background:rgba(5,7,10,.88);border:1px solid rgba(255,210,31,.55);border-radius:8px;padding:5px 8px;white-space:nowrap;transform:translate(16px,-50%)}
+  #pnav{display:none;align-items:center;justify-content:center;gap:8px}
+  #pnav button{min-width:44px;font-size:18px;padding:6px 12px}
+  #pnav span{font:700 13px Inter,system-ui,sans-serif;color:var(--yel);min-width:150px;text-align:center}
+  body.parts #pnav{display:flex}
+  @media(min-width:801px){.dot{height:28px;border-radius:14px}.dot b{width:22px;height:22px;font-size:12px}.dot span{font-size:13px}#ptag{font-size:14px}#pnav{flex-wrap:wrap}#pnav span{min-width:0;flex:1;font-size:12px}#pclose{display:none}}
+  body.render #ui,body.render #info{display:none}
+  #cap{position:fixed;left:0;right:0;top:240px;text-align:center;display:none;pointer-events:none}
+  #cap div{display:flex;flex-direction:column;align-items:center;gap:8px}
+  #cap span{display:inline-block;font:800 58px/1.15 Inter,sans-serif;letter-spacing:-0.3px;padding:8px 22px;border-radius:16px;background:rgba(10,12,20,.88);text-transform:uppercase}
+  #cap b{color:#FFD43B}
+  #end{position:fixed;left:70px;right:70px;top:226px;display:none;pointer-events:none;background:#11161D;border:2px solid #2b3543;border-radius:30px;padding:26px 30px;align-items:center;gap:28px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+  #end img{width:124px;height:124px;border-radius:50%}
+  #end .f{display:inline-block;font:800 40px Inter,sans-serif;color:#05070A;padding:8px 22px;border-radius:12px;background:var(--yel)}
+  #end .s{margin-top:12px;font:800 42px/1.15 Inter,sans-serif;color:#fff}
+  body.render .lb{font-size:38px;padding:10px 22px;border-radius:16px;border-width:3px}
+  body.render .lb small{font-size:27px;margin-top:6px}
+  .tg{position:fixed;left:0;top:0;display:none;pointer-events:none;font:800 40px/1.05 Inter,sans-serif;padding:12px 22px;border-radius:16px;background:rgba(5,7,10,.9);border:3px solid;white-space:nowrap;letter-spacing:.5px;transform:translate(0,-50%)}
+  .tg small{display:block;margin-top:6px;font:600 27px Inter,sans-serif;color:#e4e7ec;letter-spacing:0}
+  #tagl{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:none}
+  #tagl line{stroke-width:3}
+  #tick{position:fixed;left:0;top:0;display:none;pointer-events:none;transform:translate(-50%,-50%);font:900 20px/1 Inter,sans-serif;color:#05070A;background:var(--yel);padding:6px 12px;border-radius:10px;letter-spacing:1px}
+  body.render #tick{font-size:58px;padding:12px 26px;border-radius:18px}
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js","three/addons/":"../vendor/three/addons/"}}</script>
+</head><body>
+<div id="info"><h1>Inside a bike freewheel</h1><p id="ptxt">Loading the 3D model...</p><small id="psrc"></small></div>
+<div id="ui">
+  <span class="hd">See</span>
+  <div class="row" id="steps">
+    <button data-s="wheel">Wheel</button><button data-s="pedal">Pedal</button><button data-s="coast">Coast</button><button data-s="pawl">Pawl up close</button><button data-s="parts">12 parts</button>
+  </div>
+  <div class="row" id="pnav"><button id="pprev" aria-label="Previous part">&#8249;</button><span id="pname"></span><button id="pnext" aria-label="Next part">&#8250;</button><button id="pclose">Done</button></div>
+  <span class="hd">Try</span>
+  <div class="row" id="try"><button id="fastB" class="act">Faster wheel</button><button id="soundB" class="act">Sound on</button><button id="seeB" class="mob">Inside</button><button id="apartB" class="mob">Apart</button></div>
+  <div class="sl"><label>See inside <input id="cut" type="range" min="0" max="1" step="0.01" value="0"></label><label>Pull apart <input id="exp" type="range" min="0" max="1" step="0.01" value="0"></label></div>
+</div>
+<svg id="lead"></svg><div id="dots"></div><div id="ptag"></div><div id="tick">TICK</div>
+<svg id="tagl"><line id="tl0"/><circle id="tc0" r="9"/><line id="tl1"/><circle id="tc1" r="9"/></svg><div class="tg" id="tg0"></div><div class="tg" id="tg1"></div>
+<div id="cap"><div id="capt"></div></div>
+<div id="end"><img src="avatar.png" alt=""><div><div class="f">+ FOLLOW</div><div class="s">Next: inside a<br>dishwasher</div></div></div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const RENDER = new URLSearchParams(location.search).has('render');
+if (RENDER) document.body.classList.add('render');
+const W = RENDER ? 1080 : innerWidth, H = RENDER ? 1920 : innerHeight;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: RENDER, stencil: true });
+renderer.setPixelRatio(RENDER ? 1 : Math.min(devicePixelRatio, 2));
+renderer.setSize(W, H);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.localClippingEnabled = true;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+
+let _rs = 20261231; const rnd = () => { _rs = (Math.imul(_rs, 1664525) + 1013904223) >>> 0; return _rs / 4294967296; };
+const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+const seg = (t, a, b) => ease((t - a) / (b - a));
+const frac = x => ((x % 1) + 1) % 1;
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const mesh = (g, m) => new THREE.Mesh(g, m);
+function canvasTex(w, h, draw, srgb) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h); const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }
+
+const scene = new THREE.Scene();
+scene.background = canvasTex(512, 512, (g) => { const gr = g.createRadialGradient(256, 236, 8, 256, 256, 300); gr.addColorStop(0, '#161c26'); gr.addColorStop(0.5, '#0a0d13'); gr.addColorStop(1, '#05070A'); g.fillStyle = gr; g.fillRect(0, 0, 512, 512); }, true);
+const pmrem = new THREE.PMREMGenerator(renderer);
+{
+  const s = new THREE.Scene();
+  s.add(mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.MeshBasicMaterial({ color: 0x07090d, side: THREE.BackSide })));
+  const P = (w, h, pos, col, k) => { const m = mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(...pos); m.lookAt(0, 0, 0); s.add(m); };
+  P(6, 3.4, [3, 6, 6], 0xffffff, 3.2); P(0.55, 10, [-7, 1, 2.5], 0xffffff, 6.5); P(0.45, 10, [6.5, 0.5, -4], 0xdfe8ff, 5);
+  P(10, 0.45, [0, 7, -3], 0xffffff, 4.5); P(7, 3, [0, -6, 3], 0x3a3028, 0.5); P(3, 3, [-4, 3, 7], 0xbcd7ff, 1.3);
+  P(0.35, 6, [2.5, 2, 8], 0xffffff, 5); P(10, 6, [0, 1.2, 9.5], 0xe8eef8, 0.9); P(5, 8, [-8, -1, 6], 0xffffff, 0.35);
+  P(8, 5, [7, 2, -6], 0xffffff, 1.1); P(8, 5, [-6, 2, -7], 0xdfe8ff, 0.9);
+  scene.environment = pmrem.fromScene(s, 0.0).texture;
+}
+scene.environmentIntensity = 0.9;
+const roomEnv = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
+
+const camera = new THREE.PerspectiveCamera(30, W / H, 0.003, 6);
+camera.position.set(0.5, 0.3, 0.6);
+const key = new THREE.DirectionalLight(0xffffff, 2.0); key.position.set(0.7, 1.1, 0.8); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -0.11, right: 0.11, top: 0.11, bottom: -0.11, near: 0.5, far: 2.6 }); key.shadow.bias = -0.0002; key.shadow.normalBias = 0.0002;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xcfe0ff, 0.9); rim.position.set(-0.8, 0.5, -0.6); scene.add(rim);
+const rim2 = new THREE.DirectionalLight(0x9fd8ff, 0.55); rim2.position.set(0.8, 0.1, -0.9); scene.add(rim2);
+scene.add(new THREE.HemisphereLight(0xa8b8d8, 0x0a0a0a, 0.3));
+const fill = new THREE.DirectionalLight(0xffffff, 0.5); fill.position.set(-0.4, 0.3, 1); scene.add(fill);
+const inL = new THREE.PointLight(0xfff1df, 0, 0, 2); scene.add(inL);
+
+
+function ext(shape, depth, bev = 0, segs = 2, curve = 24) { const g = new THREE.ExtrudeGeometry(shape, { depth: Math.max(1e-5, depth - 2 * bev), bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev, bevelSegments: segs, curveSegments: curve }); g.translate(0, 0, bev); return g; }
+function chamfer(pts, c) { const out = []; const n = pts.length; for (let i = 0; i < n; i++) { const p = pts[i]; if (i === 0 || i === n - 1 || p[0] === 0) { out.push(p); continue; } const a = pts[i - 1], b = pts[i + 1]; const la = Math.hypot(a[0] - p[0], a[1] - p[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]); const ca = Math.min(c, la * 0.45), cb = Math.min(c, lb * 0.45); const A = [p[0] + (a[0] - p[0]) / la * ca, p[1] + (a[1] - p[1]) / la * ca], B = [p[0] + (b[0] - p[0]) / lb * cb, p[1] + (b[1] - p[1]) / lb * cb]; for (let k = 0; k <= 4; k++) { const u = k / 4, v = 1 - u; out.push([v * v * A[0] + 2 * u * v * p[0] + u * u * B[0], v * v * A[1] + 2 * u * v * p[1] + u * u * B[1]]); } } return out; }
+function filletShape(pts, c) { const n = pts.length, s = new THREE.Shape(); let first = true; for (let i = 0; i < n; i++) { const p = pts[i], a = pts[(i + n - 1) % n], b = pts[(i + 1) % n]; const la = Math.hypot(a[0] - p[0], a[1] - p[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]); const ca = Math.min(c, la * 0.45), cb = Math.min(c, lb * 0.45); const A = [p[0] + (a[0] - p[0]) / la * ca, p[1] + (a[1] - p[1]) / la * ca], B = [p[0] + (b[0] - p[0]) / lb * cb, p[1] + (b[1] - p[1]) / lb * cb]; if (first) { s.moveTo(...A); first = false; } else s.lineTo(...A); s.quadraticCurveTo(p[0], p[1], B[0], B[1]); } s.closePath(); return s; }
+function lathe(pts, c = 0.0004, n = 64) { const g = new THREE.LatheGeometry(chamfer(pts, c).map(p => new THREE.Vector2(p[0], p[1])), n); g.rotateX(Math.PI / 2); return g; }
+function rrect(x0, y0, x1, y1, r) { const s = new THREE.Shape(); s.moveTo(x0 + r, y0); s.lineTo(x1 - r, y0); s.absarc(x1 - r, y0 + r, r, -Math.PI / 2, 0); s.lineTo(x1, y1 - r); s.absarc(x1 - r, y1 - r, r, 0, Math.PI / 2); s.lineTo(x0 + r, y1); s.absarc(x0 + r, y1 - r, r, Math.PI / 2, Math.PI); s.lineTo(x0, y0 + r); s.absarc(x0 + r, y0 + r, r, Math.PI, Math.PI * 1.5); return s; }
+function holePath(cx, cy, r) { const p = new THREE.Path(); p.absarc(cx, cy, r, 0, Math.PI * 2, true); return p; }
+const shadowAll = o => o.traverse(c => { if (c.isMesh && !c.userData.stencil && !c.material.transparent) { c.castShadow = true; c.receiveShadow = true; } });
+
+
+// ---------- textures ----------
+const RB = 0.058;
+const brushTex = canvasTex(1024, 1024, (g, w) => { g.fillStyle = '#8c8c8c'; g.fillRect(0, 0, w, w); const c = w / 2; for (let r = 2; r < c * 1.42; r += 1.2 + rnd() * 1.6) { const v = 95 + rnd() * 110 | 0; g.strokeStyle = `rgba(${v},${v},${v},${0.3 + rnd() * 0.4})`; g.lineWidth = 0.7 + rnd() * 1.1; g.beginPath(); g.arc(c, c, r, 0, 7); g.stroke(); } });
+brushTex.wrapS = brushTex.wrapT = THREE.ClampToEdgeWrapping; brushTex.repeat.set(1 / (2 * RB), 1 / (2 * RB)); brushTex.offset.set(0.5, 0.5);
+const grainTex = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#808080'; g.fillRect(0, 0, w, h); for (let i = 0; i < 14000; i++) { const v = rnd() < 0.5 ? 70 : 185; g.fillStyle = `rgba(${v},${v},${v},0.3)`; g.beginPath(); g.ellipse(rnd() * w, rnd() * h, 0.6 + rnd() * 1.2, 0.5 + rnd(), rnd() * 3, 0, 7); g.fill(); } });
+grainTex.repeat.set(90, 90);
+const treadTex = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#8a8a8a'; g.fillRect(0, 0, w, h); g.fillStyle = '#2a2a2a'; for (let y = 6; y < h; y += 16) { g.fillRect(8, y, 20, 6); g.fillRect(36, y + 8, 20, 6); } });
+treadTex.repeat.set(420, 3);
+const turnTex = canvasTex(8, 1024, (g, w, h) => { g.fillStyle = '#9a9a9a'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 1 + rnd() * 2.2) { const v = 70 + rnd() * 120 | 0; g.fillStyle = `rgba(${v},${v},${v},0.55)`; g.fillRect(0, y, w, 1); } });
+turnTex.repeat.set(1, 6);
+const gumTex = canvasTex(4, 256, (g, w, h) => { for (let y = 0; y < h; y++) { const v = y / h, d = Math.min(v, 1 - v); g.fillStyle = d < 0.13 ? '#1b1b1d' : d < 0.16 ? '#4a3a28' : '#a07a4a'; g.fillRect(0, y, w, 1); } }, true);
+gumTex.wrapS = gumTex.wrapT = THREE.RepeatWrapping;
+
+// ---------- materials ----------
+const Phys = o => new THREE.MeshPhysicalMaterial(o), Std = o => new THREE.MeshStandardMaterial(o);
+const M = {
+  cog: Phys({ color: 0x474c54, metalness: 1, roughness: 0.36, roughnessMap: brushTex, bumpMap: brushTex, bumpScale: 0.25, envMap: roomEnv, envMapIntensity: 0.55 }), // burnished faces
+  cogEdge: Phys({ color: 0xe4e8ed, metalness: 1, roughness: 0.12, envMap: roomEnv, envMapIntensity: 1.05 }), // polished tooth edges
+  grease: Phys({ color: 0xc27f1c, metalness: 0, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.08, transparent: true, opacity: 0.88, envMap: roomEnv, envMapIntensity: 0.9 }),
+  outer: Phys({ color: 0x2c3036, metalness: 0.75, roughness: 0.36, clearcoat: 0.45, clearcoatRoughness: 0.3, envMap: roomEnv, envMapIntensity: 0.75 }),
+  ratchet: Phys({ color: 0x6f757d, metalness: 1, roughness: 0.3, roughnessMap: brushTex, bumpMap: brushTex, bumpScale: 0.2, envMap: roomEnv, envMapIntensity: 0.6 }), // ring faces, turned
+  ratchetTooth: Phys({ color: 0xdfe3e8, metalness: 1, roughness: 0.14, bumpMap: grainTex, bumpScale: 0.06, envMap: roomEnv, envMapIntensity: 0.95 }), // hardened, polished tooth flanks
+  inner: Phys({ color: 0xb4bac2, metalness: 1, roughness: 0.24, roughnessMap: turnTex, bumpMap: turnTex, bumpScale: 0.12, envMap: roomEnv, envMapIntensity: 0.62 }), // light machined steel
+  cover: Phys({ color: 0x23262b, metalness: 0.7, roughness: 0.34, clearcoat: 0.5, envMap: roomEnv, envMapIntensity: 0.75 }),
+  pawl: Phys({ color: 0xe6cf98, metalness: 1, roughness: 0.18, envMap: roomEnv, envMapIntensity: 0.95 }),
+  spring: Phys({ color: 0x6fa6e0, metalness: 1, roughness: 0.22, envMap: roomEnv, envMapIntensity: 1.0 }),
+  pin: Phys({ color: 0xeef1f4, metalness: 1, roughness: 0.1, envMap: roomEnv, envMapIntensity: 1.0 }),
+  ball: Phys({ color: 0xe8ebef, metalness: 1, roughness: 0.06, envMap: roomEnv, envMapIntensity: 1.0 }),
+  hub: Phys({ color: 0xa3241a, metalness: 0.75, roughness: 0.26, clearcoat: 1, clearcoatRoughness: 0.12, envMap: roomEnv, envMapIntensity: 0.85 }), // red anodized
+  flange: Phys({ color: 0xaab0b7, metalness: 1, roughness: 0.26, envMap: roomEnv, envMapIntensity: 0.6 }),
+  thread: Phys({ color: 0xb0b6bd, metalness: 1, roughness: 0.28, envMap: roomEnv, envMapIntensity: 0.6 }),
+  axle: Phys({ color: 0x8e949c, metalness: 1, roughness: 0.3, envMap: roomEnv, envMapIntensity: 0.55 }),
+  spoke: Phys({ color: 0xd2d8de, metalness: 1, roughness: 0.16, envMap: roomEnv, envMapIntensity: 0.7 }), // stainless
+  rim: Phys({ color: 0xb9bfc6, metalness: 1, roughness: 0.22, roughnessMap: turnTex, envMap: roomEnv, envMapIntensity: 0.8 }), // aluminium
+  tire: Std({ color: 0xffffff, map: gumTex, roughness: 0.8, bumpMap: treadTex, bumpScale: 2 }), // black tread, tan gumwall sides
+  plate: Phys({ color: 0x31353b, metalness: 0.85, roughness: 0.38, clearcoat: 0.8, clearcoatRoughness: 0.18, envMap: roomEnv, envMapIntensity: 0.8 }), // dark plates, oil film
+  plateIn: Phys({ color: 0x24272c, metalness: 0.85, roughness: 0.4, clearcoat: 0.8, clearcoatRoughness: 0.18, envMap: roomEnv, envMapIntensity: 0.75 }),
+  roller: Phys({ color: 0x8a9098, metalness: 1, roughness: 0.22, clearcoat: 0.6, envMap: roomEnv, envMapIntensity: 0.7 }),
+  wave: new THREE.MeshBasicMaterial({ color: 0xffd21f, transparent: true, opacity: 0, depthWrite: false, depthTest: false, side: THREE.DoubleSide }),
+};
+
+// ---------- dimensions (metres). Axle = z, drive side = +z. Forward wheel rotation = decreasing angle ----------
+const RT = 0.0229, RR = 0.0255, NT = 18, PT = Math.PI * 2 / NT; // ratchet: tooth tip / pocket radius, 18 teeth
+const RH = 0.0213; // pawl hinge radius
+const ALPHA = [Math.PI / 2, -Math.PI / 2]; // two pawls, opposite each other
+const ZP0 = 0.0328, ZP1 = 0.0386; // pawls (z)
+const ZR0 = 0.0315, ZR1 = 0.0395; // ratchet ring (z)
+const COGS = [[24, 0.0125], [22, 0.0180], [20, 0.0235], [18, 0.0290], [16, 0.0345]]; // teeth, z
+const CP = 0.0127; const rpOf = N => CP / (2 * Math.sin(Math.PI / N));
+const CHAIN_COG = 2, NC = COGS[CHAIN_COG][0], RPC = rpOf(NC), ZC = COGS[CHAIN_COG][1];
+const RIM_Z = -0.013;
+
+const root = new THREE.Group(); scene.add(root); // turned only for the close-ups that follow a pawl
+const wheel = new THREE.Group(); root.add(wheel); // turns with the wheel (angI)
+const outerG = new THREE.Group(); root.add(outerG); // cogs + outer body (angO)
+const ballG = new THREE.Group(); root.add(ballG); // balls roll at the mean speed
+const fixedG = new THREE.Group(); root.add(fixedG); // axle and nuts
+const rimG = new THREE.Group(); wheel.add(rimG); // spokes, rim, tyre
+
+// axle, cones and locknuts
+const axleParts = [], driveNut = [], spokeEnds = [];
+{
+  const ax = mesh(new THREE.CylinderGeometry(0.0046, 0.0046, 0.129, 28).rotateX(Math.PI / 2), M.axle); ax.position.z = -0.0245; fixedG.add(ax); axleParts.push(ax);
+  const stub = mesh(new THREE.CylinderGeometry(0.0046, 0.0046, 0.016, 28).rotateX(Math.PI / 2), M.axle); stub.position.z = 0.048; fixedG.add(stub); axleParts.push(stub); driveNut.push(stub);
+  for (const [z, s] of [[-0.076, -1], [0.050, 1]]) {
+    const n = mesh(new THREE.CylinderGeometry(0.0088, 0.0088, 0.0055, 6).rotateX(Math.PI / 2).rotateZ(Math.PI / 6), M.axle); n.position.z = z + s * 0.0035; fixedG.add(n); axleParts.push(n); if (s > 0) driveNut.push(n);
+    const cn = mesh(lathe(s > 0 ? [[0.0046, -0.0035], [0.0110, -0.0035], [0.0110, -0.0010], [0.0080, 0.0008], [0.0046, 0.0008]] : [[0.0046, -0.0008], [0.0080, -0.0008], [0.0110, 0.0010], [0.0110, 0.0035], [0.0046, 0.0035]], 0.0004, 48), M.axle);
+    cn.position.z = z - s * 0.001; fixedG.add(cn); axleParts.push(cn); if (s > 0) driveNut.push(cn);
+  }
+}
+// hub shell (black), polished flanges, threads for the freewheel
+const hubShell = mesh(lathe([[0.0062, -0.0470], [0.0118, -0.0470], [0.0133, -0.0445], [0.0152, -0.0395], [0.0152, -0.0060], [0.0182, -0.0032], [0.0182, 0.0032], [0.0062, 0.0032]], 0.0008, 200), M.hub); wheel.add(hubShell);
+const flanges = [];
+for (const [z0, z1, off] of [[-0.0442, -0.0408, 0], [-0.0030, 0.0004, 0.5]]) {
+  const sh = new THREE.Shape(); sh.absarc(0, 0, 0.0292, 0, Math.PI * 2, false); sh.holes.push(holePath(0, 0, 0.0142));
+  for (let i = 0; i < 18; i++) { const a = (i + off) / 18 * Math.PI * 2; sh.holes.push(holePath(Math.cos(a) * 0.0250, Math.sin(a) * 0.0250, 0.0011)); }
+  const f = mesh(ext(sh, z1 - z0, 0.0004, 2, 160), M.flange); f.position.z = z0; wheel.add(f); flanges.push(f);
+}
+const threadBoss = mesh(lathe([[0.0062, 0.0032], [0.0170, 0.0032], [0.0170, 0.0285], [0.0062, 0.0285]], 0.0004, 200), M.thread); wheel.add(threadBoss);
+const threadRidge = (() => { const a = []; const turns = 24, per = 40; for (let i = 0; i <= turns * per; i++) { const u = i / per * Math.PI * 2; a.push(new THREE.Vector3(0.0170 * Math.cos(u), 0.0170 * Math.sin(u), 0.0040 + i / per * 0.00102)); } return mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(a), turns * per, 0.00036, 6), M.thread); })();
+wheel.add(threadRidge);
+// spokes (36, crossed), rim and tyre
+{
+  const n = 36, sg = new THREE.CylinderGeometry(0.0009, 0.0009, 1, 6).translate(0, 0.5, 0);
+  const sp = new THREE.InstancedMesh(sg, M.spoke, n); const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < n; i++) {
+    const side = i % 2, k = i >> 1; const a = (k + (side ? 0.5 : 0)) / 18 * Math.PI * 2; const zf = side ? -0.0013 : -0.0425;
+    const A = new THREE.Vector3(Math.cos(a) * 0.0250, Math.sin(a) * 0.0250, zf); const b = a + (k % 2 ? 1 : -1) * 1.05;
+    const B = new THREE.Vector3(Math.cos(b) * 0.2850, Math.sin(b) * 0.2850, RIM_Z + (side ? 0.003 : -0.003)); const d = B.clone().sub(A); const L = d.length();
+    spokeEnds.push([A.clone(), B.clone()]); q.setFromUnitVectors(up, d.normalize()); m4.compose(A, q, new THREE.Vector3(1, L, 1)); sp.setMatrixAt(i, m4);
+  }
+  sp.computeBoundingSphere(); rimG.add(sp);
+  const rim = mesh(lathe([[0.2815, RIM_Z - 0.0100], [0.2985, RIM_Z - 0.0110], [0.3000, RIM_Z - 0.0080], [0.3000, RIM_Z + 0.0080], [0.2985, RIM_Z + 0.0110], [0.2815, RIM_Z + 0.0100]], 0.0012, 180), M.rim); rimG.add(rim);
+  const tire = mesh(new THREE.TorusGeometry(0.3168, 0.0172, 28, 220), M.tire); tire.position.z = RIM_Z; rimG.add(tire);
+}
+const hubParts = [hubShell, ...flanges];
+
+// ---------- freewheel ----------
+// inner body: screwed onto the hub threads, carries the pawls (turns with the wheel)
+const innerBody = mesh(lathe([[0.0171, 0.0040], [0.0262, 0.0040], [0.0262, 0.0058], [0.0232, 0.0064], [0.0232, 0.0090], [0.0212, 0.0096], [0.0212, 0.0322], [0.0198, 0.0322], [0.0198, 0.0392], [0.0171, 0.0392]], 0.0003, 256), M.inner);
+wheel.add(innerBody);
+const innerLip = mesh(lathe([[0.0171, 0.0392], [0.0224, 0.0392], [0.0224, 0.0430], [0.0171, 0.0430]], 0.0003, 256), M.inner); wheel.add(innerLip); // front race for the outer balls
+// front cover (screwed to the inner body), two notches for the removal tool
+const cover = (() => {
+  const sh = new THREE.Shape(); sh.absarc(0, 0, 0.0279, 0, Math.PI * 2, false); const hole = new THREE.Path(); const pts = [];
+  for (let i = 0; i < 480; i++) { const a = i / 480 * Math.PI * 2; const k = ((a / (Math.PI / 2)) % 1 + 1) % 1; const r = (k > 0.40 && k < 0.60) ? 0.0200 : 0.0176; pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+  hole.moveTo(...pts[0]); for (const p of pts.slice(1)) hole.lineTo(...p); hole.closePath(); sh.holes.push(hole);
+  const m = mesh(ext(sh, 0.0045, 0.0004, 2, 220), M.cover); m.position.z = 0.0430; return m;
+})();
+wheel.add(cover);
+// pawls on pins, pushed out by wire springs. Pawl frame: x = backward tangent, y = outward; the pawl reaches toward -x (toward +angle)
+const pawls = [], pawlPins = [], springs = [];
+const pawlShape = filletShape([[0.0011, -0.0010], [0.0011, 0.0011], [0.0000, 0.0013], [-0.0050, 0.0010], [-0.0064, 0.0005], [-0.0064, -0.0001], [-0.0040, -0.0007]], 0.0004);
+const pawlGeo = ext(pawlShape, ZP1 - ZP0, 0.00025, 2, 16); pawlGeo.translate(0, 0, ZP0);
+const TIP = new THREE.Vector2(-0.0063, 0.0003), UNDER = new THREE.Vector2(-0.0036, -0.0006);
+for (let k = 0; k < 2; k++) {
+  const piv = new THREE.Group(); const a = ALPHA[k]; piv.position.set(RH * Math.cos(a), RH * Math.sin(a), 0); piv.rotation.z = a - Math.PI / 2;
+  const pg = new THREE.Group(); piv.add(pg); const pm = mesh(pawlGeo, M.pawl); pg.add(pm);
+  const tip = new THREE.Object3D(); tip.position.set(TIP.x, TIP.y, ZP1); pg.add(tip);
+  const mid = new THREE.Object3D(); mid.position.set(-0.0032, 0.0004, ZP1); pg.add(mid);
+  const pin = mesh(new THREE.CylinderGeometry(0.00085, 0.00085, 0.0070, 18).rotateX(Math.PI / 2), M.pin); pin.position.z = 0.0357; piv.add(pin);
+  wheel.add(piv); pawls.push({ piv, g: pg, m: pm, tip, mid, a, beta: 0 }); pawlPins.push(pin);
+  const sp = mesh(new THREE.BufferGeometry(), M.spring); wheel.add(sp); springs.push(sp);
+}
+// outer body: carries the cogs, its inside is the ratchet ring
+const outerBody = mesh(lathe([[0.0262, 0.0060], [0.0277, 0.0060], [0.0277, 0.0315], [0.0262, 0.0315]], 0.0003, 256), M.outer); outerG.add(outerBody);
+const outerCup = mesh(lathe([[0.0258, 0.0395], [0.0275, 0.0395], [0.0275, 0.0428], [0.0258, 0.0428]], 0.0003, 256), M.outer); outerG.add(outerCup);
+const ratchetSurf = u => RT + (RR - RT) * u; // u in [0,1) across one tooth (increasing angle); steep step back at u = 1
+const ratchet = (() => {
+  const sh = new THREE.Shape(); sh.absarc(0, 0, 0.0277, 0, Math.PI * 2, false);
+  const hole = new THREE.Path(); const per = 24; let first = true;
+  for (let j = 0; j < NT; j++) for (let i = 0; i < per; i++) { const u = i / (per - 1) * 0.975; const a = (j + u) * PT; const r = ratchetSurf(u); const x = Math.cos(a) * r, y = Math.sin(a) * r; if (first) { hole.moveTo(x, y); first = false; } else hole.lineTo(x, y); }
+  hole.closePath(); sh.holes.push(hole);
+  const m = mesh(ext(sh, ZR1 - ZR0, 0.0002, 1, 256), [M.ratchet, M.ratchetTooth]); m.position.z = ZR0; return m;
+})();
+outerG.add(ratchet);
+const grease = (() => { const g = new THREE.CapsuleGeometry(0.00078, ZR1 - ZR0 - 0.0018, 6, 12).rotateX(Math.PI / 2); const im = new THREE.InstancedMesh(g, M.grease, NT * 2); const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(); let n = 0;
+  for (let j = 0; j < NT; j++) { const a = (j + 0.93) * PT, r = RR - 0.00045; p.set(Math.cos(a) * r, Math.sin(a) * r, (ZR0 + ZR1) / 2 + (rnd() - 0.5) * 0.0008); q.setFromAxisAngle(new THREE.Vector3(0, 0, 1), a); sc.set(0.75 + rnd() * 0.5, 1, 0.55 + rnd() * 0.4); m4.compose(p, q, sc); im.setMatrixAt(n++, m4);
+    if (rnd() < 0.6) { const a2 = (j + 0.25 + rnd() * 0.4) * PT, r2 = ratchetSurf(((a2 / PT) % 1)) + 0.0002; p.set(Math.cos(a2) * r2, Math.sin(a2) * r2, ZR0 + 0.001 + rnd() * (ZR1 - ZR0 - 0.002)); sc.set(0.6, 0.35 + rnd() * 0.3, 0.45); m4.compose(p, q.setFromAxisAngle(new THREE.Vector3(0, 0, 1), a2), sc); im.setMatrixAt(n++, m4); } }
+  im.count = n; im.computeBoundingSphere(); return im; })();
+outerG.add(grease);
+// cogs (sprockets)
+function cogShape(N) {
+  const rp = rpOf(N), rs = 0.00405, rt = rp + 0.0036, half = Math.PI / N, ds = Math.asin(rs / rp) * 0.98; const sh = new THREE.Shape(); const n = N * 44;
+  const rSeat = d => rp * Math.cos(d) - Math.sqrt(Math.max(0, rs * rs - rp * rp * Math.sin(d) * Math.sin(d)));
+  const r0 = rSeat(ds);
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2; const j = Math.round(a / (2 * half)); const ad = Math.abs(a - j * 2 * half); let r;
+    if (ad < ds) r = rSeat(ad); else { const t = Math.min(1, (ad - ds) / (half - ds)); const tt = Math.min(1, t / 0.72); r = r0 + (rt - r0) * (1 - Math.pow(1 - tt, 1.8)); if (t > 0.72) r = rt - 0.00025 * ((t - 0.72) / 0.28) ** 2 * 0; }
+    const x = Math.cos(a) * r, y = Math.sin(a) * r; i ? sh.lineTo(x, y) : sh.moveTo(x, y);
+  }
+  sh.closePath(); sh.holes.push(holePath(0, 0, 0.0277)); return sh;
+}
+const cogMeshes = [];
+for (const [N, z] of COGS) { const m = mesh(ext(cogShape(N), 0.0018, 0.00022, 1, 220), [M.cog, M.cogEdge]); m.position.z = z - 0.0009; outerG.add(m); cogMeshes.push(m); }
+const spacers = [];
+for (let i = 0; i < COGS.length - 1; i++) { const z0 = COGS[i][1] + 0.0009, z1 = COGS[i + 1][1] - 0.0009; const s = mesh(lathe([[0.0277, z0], [0.0294, z0], [0.0294, z1], [0.0277, z1]], 0.0002, 200), M.outer); outerG.add(s); spacers.push(s); }
+// ball bearings, two rings
+const balls = [];
+for (const [z, r, n] of [[0.0074, 0.0247, 26], [0.0412, 0.0240, 25]]) { const bm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.00152, 18, 12), M.ball, n); const m4 = new THREE.Matrix4(); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; m4.makeTranslation(Math.cos(a) * r, Math.sin(a) * r, z); bm.setMatrixAt(i, m4); } bm.computeBoundingSphere(); ballG.add(bm); balls.push(bm); }
+
+// ---------- chain on the middle cog ----------
+const LA = 24, LB = NC / 2, LCC = 24, LTOT = LA + LB + LCC;
+function chainPos(l, out) { // l in pitches along the chain; travel = increasing l (bottom run in, around the back of the cog, top run out to the chainring at +x)
+  if (l < LA) return out.set((LA - l) * CP, -RPC, ZC);
+  if (l < LA + LB) { const a = (270 - (l - LA) * (360 / NC)) * Math.PI / 180; return out.set(Math.cos(a) * RPC, Math.sin(a) * RPC, ZC); }
+  return out.set((l - LA - LB) * CP, RPC, ZC);
+}
+const NR = LTOT + 1;
+const rollerM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0039, 0.0039, 0.0030, 22).rotateX(Math.PI / 2), M.roller, NR);
+const pinM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.00185, 0.00185, 0.0078, 12).rotateX(Math.PI / 2), M.pin, NR);
+const plateShape = (() => { const h = CP / 2, R = 0.0043; const s = rrect(-h - R, -R, h + R, R, R); s.holes.push(holePath(-h, 0, 0.0017), holePath(h, 0, 0.0017)); return s; })();
+const plateGeo = ext(plateShape, 0.0008, 0.0001, 1, 16); plateGeo.translate(0, 0, -0.0004);
+const plateIn = new THREE.InstancedMesh(plateGeo, M.plateIn, NR * 2), plateOut = new THREE.InstancedMesh(plateGeo, M.plate, NR * 2);
+const chainG = new THREE.Group(); chainG.add(rollerM, pinM, plateIn, plateOut); root.add(chainG);
+const _c1 = new THREE.Vector3(), _c2 = new THREE.Vector3(), _cm = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _one = new THREE.Vector3(1, 1, 1), _zero = new THREE.Matrix4().makeScale(0, 0, 0);
+function updateChain(off) { // off: chain travel in pitches
+  const fr = off - Math.floor(off), base = Math.floor(off); let ni = 0, no = 0;
+  for (let i = 0; i < NR; i++) { const l = i + fr; if (l > LTOT) { rollerM.setMatrixAt(i, _zero); pinM.setMatrixAt(i, _zero); continue; } chainPos(l, _c1); _m4.makeTranslation(_c1.x, _c1.y, _c1.z); rollerM.setMatrixAt(i, _m4); pinM.setMatrixAt(i, _m4); }
+  for (let i = 0; i < NR - 1; i++) { const l = i + fr; if (l + 1 > LTOT) continue; chainPos(l, _c1); chainPos(l + 1, _c2); _cm.addVectors(_c1, _c2).multiplyScalar(0.5); _e.set(0, 0, Math.atan2(_c2.y - _c1.y, _c2.x - _c1.x)); _q.setFromEuler(_e);
+    const inner = (((i - base) % 2) + 2) % 2 === 0; const zs = inner ? [-0.0019, 0.0019] : [-0.0031, 0.0031];
+    for (const dz of zs) { _c2.copy(_cm); _c2.z += dz; _m4.compose(_c2, _q, _one); if (inner) plateIn.setMatrixAt(ni++, _m4); else plateOut.setMatrixAt(no++, _m4); } }
+  plateIn.count = ni; plateOut.count = no;
+  for (const o of [rollerM, pinM, plateIn, plateOut]) { o.instanceMatrix.needsUpdate = true; }
+}
+updateChain(0); for (const o of [rollerM, pinM, plateIn, plateOut]) { o.frustumCulled = false; }
+
+// tick rings at the pawl tips
+const waves = []; for (let k = 0; k < 2; k++) for (let i = 0; i < 2; i++) { const w = mesh(new THREE.RingGeometry(0.86, 1, 56), M.wave.clone()); w.renderOrder = 40; w.frustumCulled = false; scene.add(w); waves.push({ w, k, i }); }
+shadowAll(root);
+for (const o of [rollerM, pinM, plateIn, plateOut]) { o.castShadow = o.receiveShadow = true; }
+rimG.traverse(o => { if (o.isMesh) o.castShadow = false; });
+
+// ---------- state ----------
+const S = { angI: 0, psi: 0, chainOff: 0, ghost: 0, exp: 0, root: 0, hideRim: 0 };
+const ghostMeshes = [cover, innerLip, balls[1], ...driveNut];
+for (const o of ghostMeshes) { const m = o.material.clone(); o.material = m; o.userData.base = m; }
+let ghostOn = null;
+function setGhost(g) { const on = g > 0.002; for (const o of ghostMeshes) { const m = o.userData.base; m.opacity = 1 - 0.95 * g; if (on !== ghostOn) { m.transparent = on; m.needsUpdate = true; o.castShadow = !on; } m.depthWrite = g < 0.5; o.visible = g < 0.995; } ghostOn = on; }
+// pawl lift: tip radius and angle offset as a function of the pawl angle beta (table, searched)
+const BT = []; for (let i = 0; i <= 400; i++) { const b = 0.15 - i / 400 * 1.0; const tx = TIP.x * Math.cos(b) - TIP.y * Math.sin(b), ty = TIP.x * Math.sin(b) + TIP.y * Math.cos(b); BT.push([b, Math.hypot(RH + ty, tx), -Math.atan2(tx, RH + ty)]); }
+BT.sort((p, q) => p[1] - q[1]);
+function betaFor(r) { let lo = 0, hi = BT.length - 1; if (r <= BT[0][1]) return [BT[0][0], BT[0][2]]; if (r >= BT[hi][1]) return [BT[hi][0], BT[hi][2]]; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (BT[m][1] < r) lo = m; else hi = m; } const A = BT[lo], B = BT[hi]; const k = (r - A[1]) / (B[1] - A[1] || 1); return [A[0] + (B[0] - A[0]) * k, A[2] + (B[2] - A[2]) * k]; }
+const CONTACT = 0.00012;
+const DELTA_E = betaFor(RR - CONTACT)[1]; // tip angle offset when the pawl sits in a pocket
+const UMAX = 0.975;
+function pawlState(psi) {
+  for (let k = 0; k < 2; k++) { const P = pawls[k]; let d = DELTA_E, b = 0; for (let it = 0; it < 3; it++) { const u = frac((ALPHA[k] + d - psi) / PT); [b, d] = betaFor(ratchetSurf(Math.min(u, UMAX)) - CONTACT); } P.beta = b; P.g.rotation.z = b; }
+}
+const _sa = new THREE.Vector3(), _sb = new THREE.Vector3();
+function updateSprings() {
+  for (let k = 0; k < 2; k++) { const P = pawls[k], a = P.a, zS = ZP1 - 0.0005;
+    const A = new THREE.Vector3(0.0199 * Math.cos(a + 0.03), 0.0199 * Math.sin(a + 0.03), zS);
+    const ub = new THREE.Vector3(UNDER.x, UNDER.y, zS); P.g.localToWorld(ub); wheel.worldToLocal(ub);
+    const m1 = new THREE.Vector3().lerpVectors(A, ub, 0.35); const rm = Math.hypot(m1.x, m1.y); m1.multiplyScalar(Math.max(0.0199, rm - 0.0004) / rm); m1.z = zS;
+    const m2 = new THREE.Vector3().lerpVectors(A, ub, 0.72); m2.z = zS;
+    const c = new THREE.CatmullRomCurve3([A, m1, m2, ub]);
+    springs[k].geometry.dispose(); springs[k].geometry = new THREE.TubeGeometry(c, 20, 0.00042, 8); }
+}
+const _wv = new THREE.Vector3();
+function applyState(tNow, tickAge) {
+  root.rotation.z = S.root;
+  wheel.rotation.z = S.angI; outerG.rotation.z = S.angI + S.psi; ballG.rotation.z = S.angI + S.psi / 2;
+  pawlState(S.psi); updateSprings(); updateChain(S.chainOff);
+  setGhost(S.ghost);
+  chainG.visible = Math.abs(S.root) < 1e-4 && S.exp < 0.02 && !S.hideRim;
+  rimG.visible = !S.hideRim;
+  const E = S.exp; // pull apart along the axle
+  cover.position.z = 0.0430 + E * 0.090; innerLip.position.z = E * 0.080; balls[1].position.z = E * 0.071; outerG.position.z = E * 0.060; balls[0].position.z = E * 0.030;
+  for (const P of pawls) P.piv.position.z = E * 0.015; for (const s of springs) s.position.z = E * 0.015;
+  innerBody.position.z = E * 0.015;
+  // tick rings
+  for (const W of waves) { const age = tickAge[W.k] === undefined ? 9 : tickAge[W.k] - W.i * 0.05; const k = clamp01(age / 0.18);
+    pawls[W.k].tip.getWorldPosition(_wv); W.w.position.copy(_wv); W.w.quaternion.copy(camera.quaternion); const s = (0.0008 + 0.0050 * k) * Math.min(RENDER ? 7 : 3, Math.max(1, camera.position.distanceTo(_wv) / 0.07)); W.w.scale.set(s, s, s);
+    W.w.material.opacity = age >= 0 && age < 0.18 ? (1 - k) * (W.i ? 0.55 : 0.95) : 0; W.w.visible = age >= 0 && age < 0.18 && E < 0.02 && !S.hideRim; }
+}
+
+
+// ---------- Reel timeline (texts kept here so they are easy to change) ----------
+const HF = 1 / 60, C1 = 3.2 - HF, C2 = 6.6 - HF, C3 = 10.0 - HF, C4 = 13.6 - HF, END_T = 15.2 - HF, DUR = 17.0; // cuts fall between frames
+const CAPS = [
+  [0.0, C1, 'Why your bike <b>ticks</b><br>when you stop<br>pedaling'],
+  [C1, C2, 'Pedal, and two <b>pawls</b><br>lock into the teeth'],
+  [C2, C3, 'Stop, and the wheel<br>keeps spinning:<br>the pawls <b>slide</b>'],
+  [C3, C4, 'Each snap into<br>the next tooth<br>is a <b>tick</b>'],
+  [C4, END_T, 'Faster wheel,<br><b>faster ticks</b>'],
+];
+function speedsVideo(t) { // [wheel, cogs] in rad/s; forward = negative
+  if (t < C1) return [-1.6 - 2.0 * seg(t, 1.05, 1.6), 0];
+  if (t < C2) return [-3.0, t < C1 + 0.25 ? -7.0 : -3.0];
+  if (t < C3) { const k = seg(t, C2 + 0.15, C2 + 0.65); return [-3.0, -3.0 * (1 - k)]; }
+  if (t < C4) return [-2.0, 0];
+  if (t < END_T) { const k = seg(t, C4 + 0.2, C4 + 1.4); return [-2.4 - 6.0 * k, 0]; }
+  return [-1.4, 0];
+}
+// one step of the freewheel: the pawls can't let the cogs run ahead of the wheel (that is the drive)
+const qOf = psi => (ALPHA[0] + DELTA_E - psi) / PT;
+function stepFW(st, wI, wO, dt) { // st: {angI, psi}; returns true on a tick
+  const q0 = qOf(st.psi); let psi = st.psi + (wO - wI) * dt; const n0 = Math.floor(q0);
+  if (qOf(psi) > n0 + UMAX) psi = ALPHA[0] + DELTA_E - (n0 + UMAX) * PT; // locked: the step face holds the pawl tip
+  st.angI += wI * dt; const tick = Math.floor(qOf(psi)) < n0; st.psi = psi; return tick;
+}
+const A0 = 0.03; // start angle: pawl 0 reaches the right side (tangent vertical) when the camera arrives at 1.0 s
+const SIM = (() => { // precomputed so every recording chunk gets the same motion
+  const R = 1200, n = Math.round(DUR * R) + 2, aI = new Float64Array(n), ps = new Float64Array(n), ticks = []; const st = { angI: A0, psi: ALPHA[0] + DELTA_E - 0.55 * PT };
+  for (let i = 0; i < n; i++) { aI[i] = st.angI; ps[i] = st.psi; const t = i / R; const [wI, wO] = speedsVideo(t); if (stepFW(st, wI, wO, 1 / R)) ticks.push((i + 1) / R); }
+  return { R, aI, ps, ticks };
+})();
+window.simTicks = () => SIM.ticks.filter(t => t < END_T + 0.4);
+function simAt(t) { const x = clamp01(t / DUR) * DUR * SIM.R; const i = Math.min(SIM.aI.length - 2, Math.floor(x)), f = x - i; return [SIM.aI[i] + (SIM.aI[i + 1] - SIM.aI[i]) * f, SIM.ps[i] + (SIM.ps[i + 1] - SIM.ps[i]) * f]; }
+const UPY = [0, 1, 0], UPZ = [0, 0, 1];
+const nrm = v => { const l = Math.hypot(...v); return v.map(x => x / l); };
+const at = (T, d, dist) => { const n = nrm(d); return T.map((v, k) => v + n[k] * dist); };
+const T_CLOSE = [-0.0030, 0.0226, 0.0365], D_CLOSE = [-0.35, 0.10, 1], UPT = [-1, 0, 0]; // close-up on pawl 0, wheel frame, up = tangent
+const CAMK = [ // [t, position, target, up, fov, ease, frame] frame 'L' = wheel frame
+  [0.0, [0.160, -0.100, 0.360], [0.000, 0.030, 0.000], UPY, 64, 'out', 'W'], // wide: tyre and rim in frame 0
+  [1.0, at(T_CLOSE, D_CLOSE, 0.044), T_CLOSE, UPT, 30, null, 'L'],
+  [C1, at(T_CLOSE, D_CLOSE, 0.040), T_CLOSE, UPT, 30, null, 'L'],
+  [C1 + 0.0001, at([0.004, 0.000, 0.022], [0.55, 0.30, 1], 0.340), [0.004, 0.000, 0.022], UPY],
+  [C2, at([0.004, 0.000, 0.022], [0.55, 0.30, 1], 0.315), [0.004, 0.000, 0.022], UPY],
+  [C2 + 0.0001, at([-0.010, 0.008, 0.024], [-0.35, 0.40, 1], 0.205), [-0.010, 0.008, 0.024], UPY],
+  [C3, at([-0.010, 0.008, 0.024], [-0.35, 0.40, 1], 0.190), [-0.010, 0.008, 0.024], UPY],
+  [C3 + 0.0001, at(T_CLOSE, [0.30, 0.12, 1], 0.046), T_CLOSE, UPT, 30, null, 'L'],
+  [C4, at(T_CLOSE, [0.30, 0.12, 1], 0.041), T_CLOSE, UPT, 30, null, 'L'],
+  [C4 + 0.0001, at([0.000, 0.002, 0.020], [0.45, 0.35, 1], 0.250), [0.000, 0.002, 0.020], UPY],
+  [END_T, at([0.000, 0.002, 0.020], [0.45, 0.35, 1], 0.225), [0.000, 0.002, 0.020], UPY],
+  [END_T + 0.0001, at([0.000, 0.000, 0.063], [1, 0.38, 0.10], 0.330), [0.000, 0.000, 0.063], UPZ],
+  [DUR, at([0.000, 0.000, 0.063], [1, 0.38, 0.10], 0.350), [0.000, 0.000, 0.063], UPZ],
+];
+const rz = (v, a) => [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a), v[2]];
+function camAt(t) {
+  const K = CAMK; let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
+  const A = K[i], B = K[i + 1]; const [ta, , , , fa = 30, em] = A, [tb, , , , fb = 30] = B; const x = clamp01((t - ta) / (tb - ta)); const u = em === 'out' ? 1 - Math.pow(1 - x, 2.6) : ease(x);
+  const aI = simAt(t)[0]; const W = (k, j) => k[6] === 'L' ? rz(k[j], aI) : k[j];
+  const l = (a, b) => a.map((v, k) => v + (b[k] - v) * u);
+  const ang = k => Math.atan2(k[3][1], k[3][0]) + (k[6] === 'L' ? aI : 0);
+  let up; if (Math.abs(A[3][2]) < 1e-6 && Math.abs(B[3][2]) < 1e-6) { const g = ang(A) + (ang(B) - ang(A)) * u; up = [Math.cos(g), Math.sin(g), 0]; } else { up = l(W(A, 3), W(B, 3)); const n = Math.hypot(...up) || 1; up = up.map(v => v / n); }
+  return [l(W(A, 1), W(B, 1)), l(W(A, 2), W(B, 2)), up, fa + (fb - fa) * u];
+}
+function stateAt(t) {
+  const [aI, ps] = simAt(t); S.angI = aI; S.psi = ps; S.chainOff = -(aI + ps) * NC / (2 * Math.PI);
+  S.root = 0; S.ghost = 1; S.exp = 0; S.hideRim = 0;
+  if (t < C1) S.ghost = seg(t, 0.15, 0.6);
+  if (t >= END_T) { S.hideRim = 1; S.exp = 0.62 * seg(t, END_T + 0.25, END_T + 1.4); S.ghost = 0; }
+  if (window.stOverride) Object.assign(S, window.stOverride);
+}
+const _tg = new THREE.Vector3();
+const TAGS = [ // [t0, t1, id, anchor fn, title, sub, colour, side]
+  [1.95, C1 - 0.05, 1, () => pawls[0].mid.localToWorld(_tg.set(0, 0, 0)), 'PAWL', 'slides over the teeth', '#FFD21F', 'L'],
+  [C1 + 0.35, C2 - 0.05, 0, () => pawls[0].mid.localToWorld(_tg.set(0, 0, 0)), 'PAWLS', 'locked in the teeth', '#FFD21F', 'L'],
+  [C1 + 0.55, C2 - 0.05, 1, () => chainPos(LA + LB + 2.4, _tg), 'CHAIN', 'turns the cogs', '#35D6FF', 'R'],
+  [C2 + 0.70, C3 - 0.05, 0, () => _tg.set(Math.cos(2.6) * 0.0320, Math.sin(2.6) * 0.0320, COGS[4][1] + 0.0009), 'COGS', 'stopped', '#35D6FF', 'L'],
+  [C3 + 0.25, C4 - 0.05, 0, () => _tg.copy(springMid()), 'SPRING', 'snaps the pawl out', '#35D6FF', 'R'],
+  [C3 + 0.45, C4 - 0.05, 1, () => wheel.localToWorld(_tg.set(Math.cos(ALPHA[0] + 0.30) * 0.0244, Math.sin(ALPHA[0] + 0.30) * 0.0244, ZR1)), 'TEETH', 'a ramp, then a step', '#FFD21F', 'L'],
+];
+function springMid() { const g = springs[0].geometry; const p = g.attributes.position; if (!p) return _tg.set(0, 0, 0); const i = Math.floor(p.count * 0.45); const v = new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i)); return springs[0].localToWorld(v); }
+function placeTags(t) {
+  const svg = document.getElementById('tagl'); let any = false;
+  for (const id of [0, 1]) { const T = TAGS.find(x => x[2] === id && t >= x[0] && t < x[1]); const el = document.getElementById('tg' + id), ln = document.getElementById('tl' + id), cc = document.getElementById('tc' + id);
+    if (!T) { el.style.display = 'none'; ln.style.display = cc.style.display = 'none'; continue; } any = true;
+    const v = T[3]().clone().project(camera); const px = (v.x + 1) / 2 * 1080, py = (1 - v.y) / 2 * 1920; const a = Math.min(1, (t - T[0]) / 0.25);
+    const k = T[4] + T[5]; if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = T[4] + '<small>' + T[5] + '</small>'; el.style.borderColor = el.style.color = T[6]; }
+    el.style.display = 'block'; el.style.opacity = a; ln.style.display = cc.style.display = ''; ln.style.opacity = cc.style.opacity = a;
+    const w = el.offsetWidth; const bx = T[7] === 'L' ? 60 : 1020 - w; const by = Math.max(640, Math.min(1760, py + (id ? 230 : -230)));
+    el.style.left = bx + 'px'; el.style.top = by + 'px'; const lx = T[7] === 'L' ? bx + w : bx;
+    ln.setAttribute('x1', lx); ln.setAttribute('y1', by); ln.setAttribute('x2', px); ln.setAttribute('y2', py); ln.setAttribute('stroke', T[6]); cc.setAttribute('cx', px); cc.setAttribute('cy', py); cc.setAttribute('fill', T[6]); }
+  svg.style.display = any ? 'block' : 'none';
+}
+const CUTS = [0, C1, C2, C3, C4, END_T]; const segStart = t => CUTS.filter(c => c <= t).pop();
+function lastTick(t) { let lo = 0, hi = SIM.ticks.length - 1, r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (SIM.ticks[m] <= t) { r = m; lo = m + 1; } else hi = m - 1; } return r < 0 ? undefined : SIM.ticks[r]; }
+function placeTickRender(t) {
+  const el = document.getElementById('tick'); const lt = lastTick(t); const age = lt === undefined || lt < segStart(t) ? 9 : t - lt;
+  const on = ((t >= C3 && t < C4) || (t >= 1.0 && t < C1)) && age < 0.24;
+  if (!on) { el.style.display = 'none'; return; }
+  const v = pawls[0].tip.getWorldPosition(_tg).project(camera); const px = (v.x + 1) / 2 * 1080, py = (1 - v.y) / 2 * 1920;
+  el.style.display = 'block'; el.style.left = (px + 70) + 'px'; el.style.top = (py - 40 - 60 * age) + 'px'; el.style.opacity = 1 - age / 0.24;
+}
+let curCap = -1;
+function captionAt(t) {
+  const cap = document.getElementById('cap'), end = document.getElementById('end');
+  let idx = -1; CAPS.forEach((c, i) => { if (t >= c[0] && t < c[1]) idx = i; });
+  if (idx !== curCap) { curCap = idx; if (idx >= 0) { document.getElementById('capt').innerHTML = CAPS[idx][2].split('<br>').map(x => '<span>' + x + '</span>').join(''); cap.style.top = (CAPS[idx][3] || 240) + 'px'; cap.style.display = 'block'; } else cap.style.display = 'none'; }
+  end.style.display = t >= END_T + 0.1 ? 'flex' : 'none'; end.style.opacity = Math.min(1, (t - END_T - 0.1) / 0.3);
+}
+window.renderAt = (t) => {
+  stateAt(t);
+  const [p, q, up, fov] = window.camOverride || camAt(t); camera.up.set(...(up || UPY)); camera.position.set(...p); camera.lookAt(...q); if (camera.fov !== (fov || 30)) { camera.fov = fov || 30; camera.updateProjectionMatrix(); } camera.updateMatrixWorld();
+  const lt = lastTick(t); const age = lt === undefined || lt < segStart(t) ? 9 : t - lt; applyState(t, [age, age]);
+  placeTags(t); placeTickRender(t); captionAt(t);
+  renderer.render(scene, camera);
+  return true;
+};
+
+// ---------- interactive page ----------
+const TXT = {
+  intro: ['Inside a bike freewheel', 'Tap a button to see why a bike ticks when you stop pedaling, or drag to turn the model.', '3D model built by ToolStack. Free, no login.'],
+  wheel: ['The rear wheel', 'The freewheel is the cluster of cogs screwed onto the rear hub. Many midrange and high-end bikes put the ratchet inside the hub instead (a freehub). Tap Pedal and Coast to compare.', 'Sources: Park Tool, "Freewheel removal"; Wikipedia, "Freewheel", "Freehub".'],
+  pedal: ['Pedal', 'The chain turns the cogs and the outer body. Its teeth catch the two pawls, so the wheel gets pushed along.', 'Sources: Wikipedia, "Freewheel"; patent EP 0074583.'],
+  coast: ['Coast', 'Stop pedaling: the chain and the cogs stop, but the wheel keeps spinning. The pawls slide over the teeth, and each snap is a tick.', 'Source: Wikipedia, "Freewheel".'],
+  pawl: ['Pawl, up close', 'The ramp lifts the pawl, then its spring snaps it into the next tooth: tick. Tap Faster: the faster the wheel, the faster the ticks.', 'Source: Wikipedia, "Freewheel" (clicking sound proportionate to the speed difference).'],
+  parts: ['12 parts', 'Tap a number to see what each part does.', 'Sources under each part.'],
+  apart: ['Pulled apart', 'Cover, bearings, outer body with the cogs, pawls and inner body, slid off along the axle.', '3D model built by ToolStack.'],
+};
+const WFW = 'Wikipedia, "Freewheel"', WBW = 'Wikipedia, "Bicycle wheel"', EP74 = 'patent EP 0074583', EP10 = 'patent EP 1043221';
+// 12 real parts: name, what it does, source, frame the view follows ('I' = turns with the wheel)
+const PARTS = [
+  { k: 'cogs', name: 'Cogs', txt: 'Five toothed cogs on the outer body. The chain sits on one of them.', src: 'Sources: Park Tool ("a unit consisting of the cogs and ratcheting mechanism"); ' + EP74 + '.', objs: () => cogMeshes, at: () => [cogMeshes[0], [-0.040, 0.030, 0.0018]], view: [[0.55, 0.30, 1], [0.0, 0.0, 0.022], 0.13], ghost: 0 },
+  { k: 'chain', name: 'Chain', txt: 'Links the pedals to the cogs. When you pedal, it pulls the cogs around.', src: 'Source: ' + EP74 + ' (sprockets driven by the chain).', objs: () => [rollerM, pinM, plateIn, plateOut], at: () => [chainG, chainPos(LA + LB + 4.5, new THREE.Vector3())], view: [[0.40, 0.55, 1], [0.03, 0.02, 0.022], 0.12], ghost: 0 },
+  { k: 'outer', name: 'Outer body', txt: 'Carries the cogs and has the ratchet teeth on its inside. It is what the chain turns.', src: 'Source: ' + EP74 + '.', objs: () => [outerBody, outerCup, ...spacers], at: () => [outerG, [0.0, -0.0270, 0.0425]], view: [[0.45, -0.25, 1], [0.0, -0.005, 0.030], 0.075], ghost: 1 },
+  { k: 'teeth', name: 'Ratchet teeth', txt: 'Saw-shaped teeth inside the outer body: a ramp on one side, a step on the other. The step catches the pawls, the ramp lets them slide.', src: 'Source: ' + WFW + ' ("internally step-toothed drum").', objs: () => [ratchet], at: () => [wheel, [Math.cos(ALPHA[0] + 0.33) * 0.0243, Math.sin(ALPHA[0] + 0.33) * 0.0243, ZR1]], view: [[0.10, 0.26, 1], T_CLOSE, 0.024], ghost: 1, frame: 'I' },
+  { k: 'pawls', name: 'Pawls', txt: 'Two small hardened steel catches, opposite each other. When you pedal they lock into the teeth and the wheel gets pushed.', src: 'Sources: ' + WFW + ' ("spring-loaded, hardened steel pawls"); ' + EP10 + ' (pawls 180 degrees apart).', objs: () => pawls.map(p => p.m), at: () => [pawls[0].mid, [0, 0, 0]], view: [[0.12, 0.30, 1], T_CLOSE, 0.026], ghost: 1, frame: 'I' },
+  { k: 'pins', name: 'Pawl pins', txt: 'Each pawl pivots on a pin fixed to the inner body.', src: 'Source: ' + EP74 + '.', objs: () => pawlPins, at: () => [wheel, [0, RH, ZP1 + 0.0006]], view: [[0.30, 0.20, 1], [0.0, 0.0213, 0.036], 0.020], ghost: 1, frame: 'I' },
+  { k: 'springs', name: 'Pawl springs', txt: 'A wire spring pushes each pawl outward, so it snaps into the next tooth. That snap is the tick you hear.', src: 'Sources: ' + EP74 + ' (each pawl pushed by a wire spring); ' + WFW + ' (clicking sound).', objs: () => springs, at: () => [wheel, [Math.cos(ALPHA[0] + 0.11) * 0.0200, Math.sin(ALPHA[0] + 0.11) * 0.0200, ZP1 - 0.0011]], view: [[-0.10, 0.35, 1], [-0.002, 0.0205, 0.036], 0.020], ghost: 1, frame: 'I' },
+  { k: 'inner', name: 'Inner body', txt: 'Screwed onto the hub, it turns with the wheel and carries the pawls.', src: 'Sources: ' + EP10 + ' (inner body threads onto the rear hub); ' + EP74 + '.', objs: () => [innerBody, innerLip], at: () => [wheel, [0.0, -0.0186, 0.0392]], view: [[0.35, -0.30, 1], [0.0, -0.012, 0.034], 0.06], ghost: 1, frame: 'I' },
+  { k: 'balls', name: 'Ball bearings', txt: 'Two rings of steel balls let the outer body spin around the inner body.', src: 'Source: ' + EP10 + ' (two sets of balls).', objs: () => balls, at: () => [ballG, [0.0240, 0.0, 0.0412 + S.exp * 0.071]], view: [[0.9, 0.45, 0.55], [0.0, 0.0, 0.082], 0.145], ghost: 0, apart: 1 },
+  { k: 'threads', name: 'Hub threads', txt: 'The freewheel screws onto the hub on ordinary right-hand threads.', src: 'Sources: Wikipedia, "Freehub" ("threaded onto an axle hub, using conventional right-hand threads"); Park Tool.', objs: () => [threadBoss, threadRidge], at: () => [wheel, [0.0, 0.0172, 0.010]], view: [[0.25, 0.85, 0.45], [0.0, 0.012, 0.016], 0.06], ghost: 0, apart: 1 },
+  { k: 'hub', name: 'Rear hub', txt: 'The centre of the wheel. Spokes run from its two flanges out to the rim.', src: 'Source: ' + WBW + ' ("A hub is the center part of a bicycle wheel").', objs: () => hubParts, at: () => [wheel, [0.0, -0.0292, -0.0425]], view: [[0.95, 0.35, 0.35], [0.0, 0.0, -0.020], 0.11], ghost: 0 },
+  { k: 'axle', name: 'Axle', txt: 'Fixed to the frame. Bearings inside the hub let the wheel turn around it.', src: 'Source: ' + WBW + ' ("The axle is attached to dropouts", "The bearings allow the hub shell ... to rotate freely about the axle").', objs: () => axleParts, at: () => [fixedG, [0.0, 0.0046, -0.080]], view: [[0.95, 0.40, 0.10], [0.0, 0.0, -0.020], 0.17], ghost: 0 },
+];
+// highlight: swap the selected part's materials for glowing copies
+const _hl = new Map(); let hlList = [], hlK = 0;
+function hlMat(m) { if (!_hl.has(m)) { const c = m.clone(); c.emissive = new THREE.Color(0xffd21f); c.emissiveIntensity = 0; if (m.metalness > 0.9 && m.roughness < 0.15) c.color = m.color.clone().lerp(new THREE.Color(0xffd21f), 0.7); _hl.set(m, c); } return _hl.get(m); }
+function highlight(objs) {
+  for (const [o, m] of hlList) o.material = m; hlList = [];
+  for (const ob of objs || []) if (ob) ob.traverse(o => { if (!o.isMesh || !o.material) return; if (Array.isArray(o.material)) { hlList.push([o, o.material]); o.material = o.material.map(hlMat); } else if (o.material.emissive) { hlList.push([o, o.material]); o.material = hlMat(o.material); } });
+}
+function pulseHL(t) { const k = hlK * (0.18 + 0.12 * Math.sin(t * 5)); for (const [o, m0] of hlList) { const cs = Array.isArray(o.material) ? o.material : [o.material], ms = Array.isArray(m0) ? m0 : [m0]; cs.forEach((c, i) => { const m = ms[i]; c.emissiveIntensity = k; if (c.transparent !== m.transparent) { c.transparent = m.transparent; c.needsUpdate = true; } c.opacity = m.opacity; c.depthWrite = m.depthWrite; }); } }
+const _pa = new THREE.Vector3();
+function partScreen(P) { const [o, v] = P.at(); _pa.set(v.x !== undefined ? v.x : v[0], v.y !== undefined ? v.y : v[1], v.z !== undefined ? v.z : v[2]); o.localToWorld(_pa); _pa.project(camera); return _pa; }
+if (!RENDER) {
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.minDistance = 0.012; controls.maxDistance = 2.4;
+  let mode = 'whole', ghostV = 0, exp = 0, expS = 0, fast = false, sound = false, fly = null, sel = -1;
+  const st = { angI: 0, psi: ALPHA[0] + DELTA_E - 0.5 * PT }; let wIc = -2.4, wOc = 0, rootOff = 0, corot = false;
+  const cur = { ghost: 0 };
+  const VIEWS = { whole: [[0.62, 0.34, 1], [0.0, 0.0, 0.010], 0.40], wheel: [[0.62, 0.34, 1], [0.0, 0.0, 0.010], 0.40], pedal: [[0.55, 0.30, 1], [0.004, 0.0, 0.022], 0.15], coast: [[-0.35, 0.40, 1], [-0.010, 0.008, 0.024], 0.10], pawl: [[0.10, 0.26, 1], T_CLOSE, 0.026], parts: [[0.6, 0.34, 1], [0.0, 0.0, 0.022], 0.17], apart: [[0.9, 0.45, 0.55], [0, 0, 0.045], 0.24] };
+  PARTS.forEach(P => VIEWS['p_' + P.k] = P.view);
+  const cutEl = document.getElementById('cut'), expEl = document.getElementById('exp');
+  const setGhostV = v => { ghostV = v; cutEl.value = v; const b = document.getElementById('seeB'); if (b) b.classList.toggle('on', v > 0.5); };
+  function layout() {
+    const w = innerWidth, h = innerHeight; const a = document.getElementById('info').getBoundingClientRect(), b = document.getElementById('ui').getBoundingClientRect();
+    return w > 800 ? { L: a.right + 10, R: b.left - 10, T: 10, B: h - 10, w, h } : { L: 0, R: w, T: a.bottom - 8, B: b.top + 6, w, h };
+  }
+  const rotZ = (v, a) => new THREE.Vector3(v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a), v[2]);
+  function pose(k, fa = 0) {
+    const [d, t, sz0] = VIEWS[k]; const lo = layout(); const sz = sz0 * (lo.w > 800 && sz0 < 0.15 ? 1.4 : 1);
+    const fw = Math.max(0.3, (lo.R - lo.L) / lo.w), fh = Math.max(0.3, (lo.B - lo.T) / lo.h), tan = Math.tan(15 * Math.PI / 180);
+    const dist = Math.max(sz / (2 * tan * fh), sz * 0.95 / (2 * tan * camera.aspect * fw));
+    camera.setViewOffset(lo.w, lo.h, -((lo.L + lo.R) / 2 - lo.w / 2), -((lo.T + lo.B) / 2 - lo.h / 2), lo.w, lo.h);
+    const T = rotZ(t, fa); return [rotZ(d, fa).normalize().multiplyScalar(dist).add(T), T];
+  }
+  function go(k, now, fa = 0) { const [p, t] = pose(k, fa); if (now) { camera.position.copy(p); controls.target.copy(t); controls.update(); fly = null; } else fly = { from: camera.position.clone(), fromT: controls.target.clone(), to: p, toT: t, k: 0 }; }
+  const say = t => { document.querySelector('#info h1').textContent = t[0]; document.getElementById('ptxt').textContent = t[1]; document.getElementById('psrc').textContent = t[2]; };
+  const stepsOff = () => document.querySelectorAll('#steps button').forEach(b => b.classList.remove('on'));
+  const pname = document.getElementById('pname'), ptag = document.getElementById('ptag'), dotsEl = document.getElementById('dots');
+  function setMode(m, now) {
+    mode = m; document.querySelectorAll('#steps button').forEach(b => b.classList.toggle('on', b.dataset.s === m));
+    document.body.classList.toggle('parts', m === 'parts');
+    sel = -1; highlight(null); hlK = 0;
+    say(TXT[m] || TXT.intro);
+    setGhostV(m === 'whole' || m === 'wheel' ? 0 : 1);
+    if (exp > 0) { exp = 0; expEl.value = 0; }
+    if (m === 'parts') pname.textContent = 'Tap a number';
+    corot = m === 'pawl'; if (corot) rootOff = S.root + st.angI;
+    go(m, now); labels();
+  }
+  function selectPart(i) {
+    if (mode !== 'parts') setMode('parts');
+    sel = (i + PARTS.length) % PARTS.length; const P = PARTS[sel];
+    say([(sel + 1) + '. ' + P.name, P.txt, P.src]); pname.textContent = (sel + 1) + ' / ' + PARTS.length + (innerWidth > 800 ? '' : ' · ' + P.name);
+    highlight(P.objs()); hlK = 1;
+    if (P.ghost !== undefined) setGhostV(P.ghost);
+    if (exp > 0 && !P.apart) { exp = 0; expEl.value = 0; }
+    if (P.apart) { exp = 1; expEl.value = 1; }
+    go('p_' + P.k, false, P.frame === 'I' ? st.angI : 0);
+  }
+  const dots = PARTS.map((P, i) => { const d = document.createElement('button'); d.className = 'dot'; d.innerHTML = '<b>' + (i + 1) + '</b><span>' + P.name + '</span>'; d.setAttribute('aria-label', P.name); d.onclick = e => { e.stopPropagation(); selectPart(i); }; dotsEl.appendChild(d); return d; });
+  document.getElementById('pprev').onclick = () => selectPart(sel < 0 ? PARTS.length - 1 : sel - 1);
+  document.getElementById('pnext').onclick = () => selectPart(sel < 0 ? 0 : sel + 1);
+  document.getElementById('pclose').onclick = () => setMode('wheel');
+  const SIDE = { cogs: 'L', chain: 'R', outer: 'R', teeth: 'L', pawls: 'L', pins: 'R', springs: 'L', inner: 'R', balls: 'R', threads: 'L', hub: 'L', axle: 'R' };
+  const leadEl = document.getElementById('lead'); const NS = 'http://www.w3.org/2000/svg';
+  const leads = PARTS.map(() => { const g = document.createElementNS(NS, 'g'); const l = document.createElementNS(NS, 'line'); const c = document.createElementNS(NS, 'circle'); c.setAttribute('r', '2.6'); g.append(l, c); g.style.display = 'none'; leadEl.appendChild(g); return { g, l, c }; });
+  function placeDots() {
+    const show = mode === 'parts', w = innerWidth, h = innerHeight, lo = layout(); let tagOn = false;
+    const T = lo.T + 14, B = lo.B - 14, L = lo.L + 8, R = lo.R - 8;
+    const pts = PARTS.map(P => { const v = partScreen(P); return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, ok: v.z <= 1 }; });
+    const hideAll = i => { dots[i].style.display = 'none'; leads[i].g.style.display = 'none'; };
+    if (!show) { PARTS.forEach((_, i) => hideAll(i)); ptag.style.display = 'none'; return; }
+    if (sel < 0 && exp === 0) { // overview: labeled callouts in two columns, with leader lines
+      const inA = pts.filter(p => p.ok && p.x > L && p.x < R && p.y > T && p.y < B);
+      const minX = Math.min(...inA.map(p => p.x)), maxX = Math.max(...inA.map(p => p.x));
+      const gap = Math.min(70, Math.max(26, (R - L) * 0.08));
+      const pw = sd => Math.max(0, ...PARTS.map((P, i) => SIDE[P.k] === sd ? (dots[i].offsetWidth || 120) : 0));
+      const colX = { L: Math.max(L + 4 + pw('L'), minX - gap), R: Math.min(R - 4 - pw('R'), maxX + gap) };
+      for (const sd of ['L', 'R']) {
+        const ids = PARTS.map((P, i) => i).filter(i => SIDE[PARTS[i].k] === sd && pts[i].ok).sort((i, j) => pts[i].y - pts[j].y);
+        const step = 30, ys = ids.map(i => pts[i].y);
+        for (let k = 0; k < ys.length; k++) ys[k] = Math.max(ys[k], k ? ys[k - 1] + step : T);
+        for (let k = ys.length - 1; k >= 0; k--) ys[k] = Math.min(ys[k], k < ys.length - 1 ? ys[k + 1] - step : B);
+        ids.forEach((i, k) => { const d = dots[i], p = pts[i]; d.className = 'dot pill ' + sd; d.style.display = 'flex'; d.style.left = colX[sd].toFixed(1) + 'px'; d.style.top = ys[k].toFixed(1) + 'px';
+          const ld = leads[i]; ld.g.style.display = ''; ld.l.setAttribute('x1', colX[sd]); ld.l.setAttribute('y1', ys[k]); ld.l.setAttribute('x2', p.x); ld.l.setAttribute('y2', p.y); ld.c.setAttribute('cx', p.x); ld.c.setAttribute('cy', p.y); });
+      }
+      PARTS.forEach((P, i) => { if (!pts[i].ok) hideAll(i); });
+      ptag.style.display = 'none'; return;
+    }
+    // zoomed on one part: numbered dots on the parts, the selected one first, no overlaps
+    const order = PARTS.map((_, i) => i).sort((i, j) => (j === sel) - (i === sel)); const placed = []; let tr = null; const md = w > 800 ? 36 : 30;
+    for (const i of order) { const d = dots[i], p = pts[i]; leads[i].g.style.display = 'none';
+      if (!p.ok || p.x < Math.max(L, 18) || p.x > Math.min(R, w - 18) || p.y < T + 14 || p.y > Math.min(B, h - 14) || placed.some(q => Math.hypot(q.x - p.x, q.y - p.y) < md) || (tr && p.x > tr[0] - 16 && p.x < tr[1] + 16 && p.y > tr[2] - 16 && p.y < tr[3] + 16)) { d.style.display = 'none'; continue; }
+      placed.push(p); d.className = 'dot' + (i === sel ? ' sel' : ''); d.style.display = 'flex'; d.style.left = p.x.toFixed(1) + 'px'; d.style.top = p.y.toFixed(1) + 'px';
+      if (i === sel) { tagOn = true; ptag.textContent = PARTS[i].name; ptag.style.left = p.x.toFixed(1) + 'px'; ptag.style.top = p.y.toFixed(1) + 'px'; const lf = p.x > (L + R) * 0.6; ptag.style.transform = lf ? 'translate(calc(-100% - 18px),-50%)' : 'translate(18px,-50%)'; ptag.style.display = 'block'; const tw = ptag.offsetWidth, th = ptag.offsetHeight; tr = lf ? [p.x - 18 - tw, p.x - 18, p.y - th / 2, p.y + th / 2] : [p.x + 18, p.x + 18 + tw, p.y - th / 2, p.y + th / 2]; } }
+    ptag.style.display = tagOn ? 'block' : 'none';
+  }
+  // TICK label at the top pawl in the close-up
+  const tickEl = document.getElementById('tick'); let tickT = -9;
+  function placeTick(tNow) {
+    const age = tNow - tickT; if (mode !== 'pawl' || age > 0.24 || exp > 0) { tickEl.style.display = 'none'; return; }
+    const v = pawls[0].tip.getWorldPosition(_tg).project(camera); const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight;
+    tickEl.style.display = 'block'; tickEl.style.left = x + 'px'; tickEl.style.top = (y - 60 - 30 * age) + 'px'; tickEl.style.opacity = 1 - age / 0.24;
+  }
+  // sound: a short metallic click for each tick (needs a tap first)
+  let actx = null;
+  function click(gain) {
+    if (!actx) return; const t0 = actx.currentTime + 0.005, len = 0.03; const buf = actx.createBuffer(1, Math.round(actx.sampleRate * len), actx.sampleRate); const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) { const t = i / actx.sampleRate; d[i] = (Math.random() * 2 - 1) * Math.exp(-t * 260) * 0.6 + Math.sin(2 * Math.PI * 3150 * t) * Math.exp(-t * 180) * 0.5 + Math.sin(2 * Math.PI * 5200 * t) * Math.exp(-t * 240) * 0.3; }
+    const s = actx.createBufferSource(); s.buffer = buf; const g = actx.createGain(); g.gain.value = gain; s.connect(g).connect(actx.destination); s.start(t0);
+  }
+  // tap a part on the model to select it
+  const ray = new THREE.Raycaster(), _pm = new THREE.Vector2(); let down = null;
+  applyState(0, [9, 9]);
+  const meshPart = new Map(); PARTS.forEach((P, i) => (P.objs() || []).forEach(ob => ob && ob.traverse(o => { if (o.isMesh) meshPart.set(o, i); })));
+  const shown = o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
+  renderer.domElement.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
+  renderer.domElement.addEventListener('pointerup', e => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) { down = null; return; } down = null;
+    _pm.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(_pm, camera);
+    for (const hit of ray.intersectObjects(root.children, true)) { if (!hit.object.visible) continue; const m = hit.object.material; if (m && m.transparent && m.opacity < 0.3) continue; const i = meshPart.get(hit.object); if (i !== undefined && shown(hit.object)) { selectPart(i); return; } }
+  });
+  document.querySelectorAll('#steps button').forEach(b => b.onclick = () => setMode(b.dataset.s));
+  const fastB = document.getElementById('fastB'), soundB = document.getElementById('soundB'), seeB = document.getElementById('seeB'), apartB = document.getElementById('apartB');
+  const SL = { wheel: ['Wheel', 'Wheel'], pedal: ['Pedal', 'Pedal'], coast: ['Coast', 'Coast'], pawl: ['Pawl up close', 'Pawl'], parts: ['12 parts', 'Parts'] };
+  function labels() {
+    const sm = innerWidth <= 800 ? 1 : 0;
+    document.querySelectorAll('#steps button').forEach(b => b.textContent = SL[b.dataset.s][sm]);
+    fastB.textContent = fast ? ['Slower wheel', 'Slower'][sm] : ['Faster wheel', 'Faster'][sm]; fastB.classList.toggle('on', fast);
+    soundB.textContent = sound ? ['Sound off', 'Sound off'][sm] : ['Sound on', 'Sound'][sm]; soundB.classList.toggle('on', sound);
+    seeB.classList.toggle('on', ghostV > 0.5); apartB.classList.toggle('on', exp > 0); apartB.textContent = exp > 0 ? 'Back' : 'Apart';
+  }
+  fastB.onclick = () => { fast = !fast; if (mode === 'parts' || mode === 'apart') setMode('pawl'); labels(); };
+  soundB.onclick = () => { sound = !sound; if (sound && !actx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) actx = new AC(); } if (actx && actx.state === 'suspended') actx.resume(); labels(); };
+  seeB.onclick = () => { setGhostV(ghostV > 0.5 ? 0 : 1); labels(); };
+  apartB.onclick = () => { const v = exp > 0 ? 0 : 1; expEl.value = v; expEl.oninput({ target: expEl }); labels(); };
+  cutEl.oninput = e => ghostV = +e.target.value;
+  expEl.oninput = e => { const v = +e.target.value; if (exp === 0 && v > 0) { stepsOff(); document.body.classList.remove('parts'); sel = -1; highlight(null); hlK = 0; mode = 'apart'; corot = false; say(TXT.apart); go('apart'); } if (v === 0 && exp > 0) setMode('wheel'); exp = v; labels(); };
+  controls.addEventListener('start', () => fly = null);
+  say(TXT.intro);
+  labels();
+  go('whole', true);
+  const clock = new THREE.Clock(); let tNow = 0;
+  renderer.setAnimationLoop(() => {
+    const dtRaw = clock.getDelta(), dt = Math.min(dtRaw, 0.05); tNow += dt;
+    // wheel and cog speeds for the mode
+    const still = mode === 'parts' || mode === 'apart';
+    const wT = still ? 0 : (fast ? -7.0 : (mode === 'pawl' ? -2.0 : -2.6));
+    const oT = mode === 'pedal' ? wT : 0;
+    const K = (a, b, r) => a + (b - a) * Math.min(1, dt * r);
+    wIc = K(wIc, wT, still ? 6 : 2.2); wOc = mode === 'pedal' ? wIc : K(wOc, 0, 5);
+    const ticked = stepFW(st, wIc, mode === 'pedal' ? wIc - 0.5 : wOc, dt);
+    if (ticked) { tickT = tNow; if (sound) click(Math.min(1, 0.35 + Math.abs(wIc) * 0.08)); }
+    S.angI = st.angI; S.psi = st.psi; S.chainOff = -(st.angI + st.psi) * NC / (2 * Math.PI);
+    // follow the top pawl in the close-up
+    if (corot) { rootOff += (2 * Math.PI * Math.round(rootOff / (2 * Math.PI)) - rootOff) * Math.min(1, dt * 3); S.root = rootOff - st.angI; }
+    else { const tgt = 2 * Math.PI * Math.round(S.root / (2 * Math.PI)); S.root += (tgt - S.root) * Math.min(1, dt * 3); if (Math.abs(S.root - tgt) < 2e-4) S.root = 0; }
+    cur.ghost = K(cur.ghost, ghostV, 6); expS += (exp - expS) * Math.min(1, dt * 7);
+    S.ghost = cur.ghost * (1 - Math.min(1, expS * 3)); S.exp = expS; S.hideRim = expS > 0.02 ? 1 : 0;
+    if (fly) { fly.k = Math.min(1, fly.k + Math.min(dtRaw, 0.25) * 1.2); const u = ease(fly.k); camera.position.lerpVectors(fly.from, fly.to, u); controls.target.lerpVectors(fly.fromT, fly.toT, u); if (fly.k >= 1) fly = null; }
+    controls.update(); camera.updateMatrixWorld();
+    const age = tNow - tickT; applyState(tNow, [age, age]);
+    placeDots(); placeTick(tNow); pulseHL(tNow);
+    renderer.render(scene, camera);
+  });
+  addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); labels(); go(VIEWS[mode] ? mode : 'whole', true); });
+  window.ready = true;
+} else {
+  window.ready = true;
+}
+
+</script>
+</body>
+</html>

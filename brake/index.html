@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Inside a car disc brake, in 3D</title>
+<meta name="description" content="Interactive 3D cutaway of a car disc brake: press the pedal and follow the fluid to the caliper, watch the piston push the pads onto the spinning vented disc, see the square seal and the slide pins, and wear the pads down until the steel wear tab squeals. 12 labeled parts you can tap. Free, no login.">
+<style>
+  :root{--bg:#05070A;--panel:#11161D;--line:#242c37;--muted:#A7B0BC;--yel:#FFD21F;--cy:#35D6FF;--red:#FF6B6B}
+  html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 45%,#151b24 0%,#090c11 55%,#05070A 100%);overflow:hidden;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff}
+  canvas{display:block;touch-action:none}
+  #info{position:fixed;top:0;left:0;right:0;padding:calc(12px + env(safe-area-inset-top)) 16px 16px;background:linear-gradient(rgba(5,7,10,.97) 82%,rgba(5,7,10,0));pointer-events:none}
+  #info h1{font:800 20px/1.2 Inter,system-ui,sans-serif;margin:0 0 4px}
+  #info p{font:400 14px/1.42 Inter,system-ui,sans-serif;margin:0;color:#e4e7ec}
+  #info small{display:block;margin-top:6px;color:var(--muted);font-size:11px;line-height:1.35}
+  #ui{position:fixed;left:0;right:0;bottom:0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(rgba(5,7,10,0),rgba(5,7,10,.95) 20%);display:flex;flex-direction:column;gap:8px}
+  .row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+  button{font:600 14px Inter,system-ui,sans-serif;color:#fff;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 13px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  button.on{background:var(--yel);color:#05070A;border-color:var(--yel)}
+  button.act{color:var(--cy);border-color:rgba(53,214,255,.45)}
+  button.act.on{background:var(--cy);color:#05070A;border-color:var(--cy)}
+  .sl{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+  label{font:500 12px Inter,system-ui,sans-serif;color:var(--muted);display:flex;align-items:center;gap:8px}
+  input[type=range]{width:112px;accent-color:var(--yel)}
+  .lb{position:fixed;left:0;top:0;transform:translate(-50%,0);pointer-events:none;text-align:center;font:800 14px/1.1 Inter,system-ui,sans-serif;padding:6px 11px;border-radius:10px;background:rgba(5,7,10,.86);border:1.5px solid;white-space:nowrap;display:none;letter-spacing:.4px}
+  .lb small{display:block;margin-top:3px;font:600 11px Inter,system-ui,sans-serif;color:#e4e7ec;letter-spacing:0}
+  @media(min-width:801px){
+    #info{right:auto;width:300px;top:20px;left:20px;padding:18px 20px;background:rgba(17,22,29,.93);border:1px solid var(--line);border-radius:16px}
+    #info h1{font-size:24px;margin-bottom:8px}#info p{font-size:15px}#info small{font-size:12px}
+    #ui{left:auto;right:20px;top:20px;bottom:auto;width:238px;padding:16px;background:rgba(17,22,29,.93);border:1px solid var(--line);border-radius:16px;gap:12px}
+    #ui .row{justify-content:flex-start}#ui .row button{flex:1 1 auto}
+    .sl{flex-direction:column;gap:10px}label{justify-content:space-between}input[type=range]{width:130px}
+    .hd{display:block !important;font:700 11px Inter,system-ui,sans-serif;color:var(--muted);letter-spacing:.8px;text-transform:uppercase;margin-bottom:-4px}
+    .lb{font-size:16px}.lb small{font-size:12px}
+  }
+  .hd{display:none}
+  .mob{display:none}
+  @media(max-width:800px){button{font-size:13px;padding:7px 10px}#ui{gap:6px;padding-top:8px}.row{gap:5px;flex-wrap:nowrap}.sl{display:none}.mob{display:inline-block}}
+  #dots{position:fixed;inset:0;pointer-events:none}
+  .dot{position:fixed;left:0;top:0;height:24px;padding:0;border-radius:12px;font:800 11px/1 Inter,system-ui,sans-serif;color:#e9eef4;background:rgba(5,7,10,.9);border:1.5px solid rgba(53,214,255,.75);pointer-events:auto;display:none;align-items:center;gap:6px;transform:translate(-50%,-50%);white-space:nowrap}
+  .dot b{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin:0 1px;border-radius:50%;background:var(--cy);color:#05070A;font:800 11px/1 Inter,system-ui,sans-serif}
+  .dot span{display:none;padding-right:9px;font:700 12px/1 Inter,system-ui,sans-serif}
+  .dot.pill span{display:inline}
+  .dot.pill.L{transform:translate(-100%,-50%)}.dot.pill.R{transform:translate(0,-50%)}
+  .dot.sel{border-color:var(--yel)}.dot.sel b{background:var(--yel)}
+  #lead{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+  #lead line{stroke:rgba(53,214,255,.55);stroke-width:1.2}#lead circle{fill:var(--cy)}
+  @media(max-width:800px){body.parts #ui>*:not(#pnav){display:none !important}body.parts #pnav{display:flex}#pclose{font-size:13px !important}}
+  #ptag{position:fixed;left:0;top:0;pointer-events:none;display:none;font:800 12px/1 Inter,system-ui,sans-serif;color:var(--yel);background:rgba(5,7,10,.88);border:1px solid rgba(255,210,31,.55);border-radius:8px;padding:5px 8px;white-space:nowrap;transform:translate(16px,-50%)}
+  #pnav{display:none;align-items:center;justify-content:center;gap:8px}
+  #pnav button{min-width:44px;font-size:18px;padding:6px 12px}
+  #pnav span{font:700 13px Inter,system-ui,sans-serif;color:var(--yel);min-width:150px;text-align:center}
+  body.parts #pnav{display:flex}
+  @media(min-width:801px){.dot{height:28px;border-radius:14px}.dot b{width:22px;height:22px;font-size:12px}.dot span{font-size:13px}#ptag{font-size:14px}#pnav{flex-wrap:wrap}#pnav span{min-width:0;flex:1;font-size:12px}#pclose{display:none}}
+  body.render #ui,body.render #info{display:none}
+  #cap{position:fixed;left:0;right:0;top:240px;text-align:center;display:none;pointer-events:none}
+  #cap div{display:flex;flex-direction:column;align-items:center;gap:8px}
+  #cap span{display:inline-block;font:800 58px/1.15 Inter,sans-serif;letter-spacing:-0.3px;padding:8px 22px;border-radius:16px;background:rgba(10,12,20,.88);text-transform:uppercase}
+  #cap b{color:#FFD43B}
+  #end{position:fixed;left:70px;right:70px;top:226px;display:none;pointer-events:none;background:#11161D;border:2px solid #2b3543;border-radius:30px;padding:26px 30px;align-items:center;gap:28px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+  #end img{width:124px;height:124px;border-radius:50%}
+  #end .f{display:inline-block;font:800 40px Inter,sans-serif;color:#05070A;padding:8px 22px;border-radius:12px;background:var(--yel)}
+  #end .s{margin-top:12px;font:800 42px/1.15 Inter,sans-serif;color:#fff}
+  body.render .lb{font-size:38px;padding:10px 22px;border-radius:16px;border-width:3px}
+  body.render .lb small{font-size:27px;margin-top:6px}
+  .tg{position:fixed;left:0;top:0;display:none;pointer-events:none;font:800 40px/1.05 Inter,sans-serif;padding:12px 22px;border-radius:16px;background:rgba(5,7,10,.9);border:3px solid;white-space:nowrap;letter-spacing:.5px;transform:translate(0,-50%)}
+  .tg small{display:block;margin-top:6px;font:600 27px Inter,sans-serif;color:#e4e7ec;letter-spacing:0}
+  #tagl{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:none}
+  #tagl line{stroke-width:3}
+</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js","three/addons/":"../vendor/three/addons/"}}</script>
+</head>
+<body>
+<div id="info"><h1>Inside a car disc brake</h1><p id="ptxt">Loading the 3D model...</p><small id="psrc"></small></div>
+<div id="ui">
+  <span class="hd">See</span>
+  <div class="row" id="steps">
+    <button data-s="brake">Brake</button><button data-s="pressure">Pressure</button><button data-s="clamp">Clamp</button><button data-s="vents">Vented disc</button><button data-s="wear">Wear tab</button><button data-s="parts">12 parts</button>
+  </div>
+  <div class="row" id="pnav"><button id="pprev" aria-label="Previous part">&#8249;</button><span id="pname"></span><button id="pnext" aria-label="Next part">&#8250;</button><button id="pclose">Done</button></div>
+  <span class="hd">Try</span>
+  <div class="row" id="try"><button id="press" class="act">Press the brake</button><button id="wearB" class="act">Wear the pads</button><button id="spin">Stop wheel</button><button id="seeB" class="mob">Inside</button><button id="apartB" class="mob">Apart</button></div>
+  <div class="sl"><label>See inside <input id="cut" type="range" min="0" max="1" step="0.01" value="0"></label><label>Pull apart <input id="exp" type="range" min="0" max="1" step="0.01" value="0"></label></div>
+</div>
+<svg id="lead"></svg><div id="dots"></div><div id="ptag"></div>
+<div id="labels"><div class="lb" id="lb0"></div><div class="lb" id="lb1"></div></div>
+<svg id="tagl"><line id="tl0"/><circle id="tc0" r="9"/><line id="tl1"/><circle id="tc1" r="9"/></svg><div class="tg" id="tg0"></div><div class="tg" id="tg1"></div>
+<div id="cap"><div id="capt"></div></div>
+<div id="end"><img src="avatar.png" alt=""><div><div class="f">+ FOLLOW</div><div class="s">Next: inside a bike's<br>freewheel</div></div></div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const RENDER = new URLSearchParams(location.search).has('render');
+if (RENDER) document.body.classList.add('render');
+const W = RENDER ? 1080 : innerWidth, H = RENDER ? 1920 : innerHeight;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: RENDER, stencil: true });
+renderer.setPixelRatio(RENDER ? 1 : Math.min(devicePixelRatio, 2));
+renderer.setSize(W, H);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.localClippingEnabled = true;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+
+let _rs = 20261231; const rnd = () => { _rs = (Math.imul(_rs, 1664525) + 1013904223) >>> 0; return _rs / 4294967296; };
+const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+const seg = (t, a, b) => ease((t - a) / (b - a));
+const frac = x => ((x % 1) + 1) % 1;
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const mesh = (g, m) => new THREE.Mesh(g, m);
+function canvasTex(w, h, draw, srgb) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h); const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }
+
+const scene = new THREE.Scene();
+scene.background = canvasTex(512, 512, (g) => { const gr = g.createRadialGradient(256, 236, 8, 256, 256, 300); gr.addColorStop(0, '#161c26'); gr.addColorStop(0.5, '#0a0d13'); gr.addColorStop(1, '#05070A'); g.fillStyle = gr; g.fillRect(0, 0, 512, 512); }, true);
+const pmrem = new THREE.PMREMGenerator(renderer);
+{
+  const s = new THREE.Scene();
+  s.add(mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.MeshBasicMaterial({ color: 0x07090d, side: THREE.BackSide })));
+  const P = (w, h, pos, col, k) => { const m = mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(...pos); m.lookAt(0, 0, 0); s.add(m); };
+  P(6, 3.4, [3, 6, 6], 0xffffff, 3.2); P(0.55, 10, [-7, 1, 2.5], 0xffffff, 6.5); P(0.45, 10, [6.5, 0.5, -4], 0xdfe8ff, 5);
+  P(10, 0.45, [0, 7, -3], 0xffffff, 4.5); P(7, 3, [0, -6, 3], 0x3a3028, 0.5); P(3, 3, [-4, 3, 7], 0xbcd7ff, 1.3);
+  P(0.35, 6, [2.5, 2, 8], 0xffffff, 5); P(10, 6, [0, 1.2, 9.5], 0xe8eef8, 0.9); P(5, 8, [-8, -1, 6], 0xffffff, 0.35);
+  P(8, 5, [7, 2, -6], 0xffffff, 1.1); P(8, 5, [-6, 2, -7], 0xdfe8ff, 0.9);
+  scene.environment = pmrem.fromScene(s, 0.0).texture;
+}
+scene.environmentIntensity = 0.9;
+const roomEnv = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
+
+const camera = new THREE.PerspectiveCamera(30, W / H, 0.005, 6);
+camera.position.set(0.5, 0.3, 0.6);
+const key = new THREE.DirectionalLight(0xffffff, 2.0); key.position.set(0.7, 1.1, 0.8); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -0.45, right: 0.45, top: 0.75, bottom: -0.3, near: 0.3, far: 3.5 }); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.0008;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xcfe0ff, 0.9); rim.position.set(-0.8, 0.5, -0.6); scene.add(rim);
+const rim2 = new THREE.DirectionalLight(0x9fd8ff, 0.55); rim2.position.set(0.8, 0.1, -0.9); scene.add(rim2);
+scene.add(new THREE.HemisphereLight(0xa8b8d8, 0x0a0a0a, 0.3));
+const fill = new THREE.DirectionalLight(0xffffff, 0.5); fill.position.set(-0.4, 0.3, 1); scene.add(fill);
+const inL = new THREE.PointLight(0xfff1df, 0, 0, 2); scene.add(inL);
+
+// ---------- textures ----------
+const R_OUT = 0.150, R_IN = 0.098;
+const PX = r => r / R_OUT * 1024; // disc radius -> texture pixels (2048 texture)
+const grooveTex = canvasTex(2048, 2048, (g, w) => { g.fillStyle = '#8a8a8a'; g.fillRect(0, 0, w, w); const c = w / 2; for (let r = 2; r < c; r += 3.2 + rnd() * 2.2) { const v = 60 + rnd() * 150 | 0; g.strokeStyle = `rgba(${v},${v},${v},${0.55 + rnd() * 0.4})`; g.lineWidth = 1.2 + rnd() * 1.6; g.beginPath(); g.arc(c, c, r, 0, 7); g.stroke(); } });
+grooveTex.repeat.set(1 / (2 * R_OUT), 1 / (2 * R_OUT)); grooveTex.offset.set(0.5, 0.5); grooveTex.wrapS = grooveTex.wrapT = THREE.ClampToEdgeWrapping;
+// faint wear patches: not round-symmetric, so you can see the disc turn
+const faceTex = canvasTex(2048, 2048, (g, w) => { g.fillStyle = '#a2a6ac'; g.fillRect(0, 0, w, w); const c = w / 2;
+  for (let r = 2; r < c; r += 2.6 + rnd() * 2.6) { const v = 120 + rnd() * 110 | 0; g.strokeStyle = `rgba(${v},${v + 2},${v + 5},${0.22 + rnd() * 0.25})`; g.lineWidth = 1 + rnd() * 2; g.beginPath(); g.arc(c, c, r, 0, 7); g.stroke(); }
+  // uneven pad track: darker deposits, light polished arcs, a faint heat tint (not round-symmetric, so the turning reads)
+  for (let i = 0; i < 140; i++) { const a = rnd() * Math.PI * 2, da = 0.15 + rnd() * 1.1, r = PX(0.1015 + rnd() * 0.044); const t = rnd(); g.strokeStyle = t < 0.45 ? `rgba(58,52,50,${0.10 + rnd() * 0.16})` : t < 0.85 ? `rgba(232,236,242,${0.10 + rnd() * 0.16})` : `rgba(96,92,140,${0.08 + rnd() * 0.10})`; g.lineWidth = 6 + rnd() * 34; g.lineCap = 'round'; g.beginPath(); g.arc(c, c, r, a, a + da); g.stroke(); }
+  // rust where the pads never sweep: outside and inside the track
+  const rust = (r0, r1) => { g.lineWidth = r1 - r0; g.strokeStyle = 'rgba(104,66,44,0.55)'; g.beginPath(); g.arc(c, c, (r0 + r1) / 2, 0, 7); g.stroke();
+    for (let i = 0; i < 60000; i++) { const a = rnd() * Math.PI * 2, r = r0 + (r1 - r0) * Math.pow(rnd(), 0.7); const t = rnd(); g.fillStyle = t < 0.5 ? `rgba(122,72,40,${0.25 + rnd() * 0.4})` : t < 0.8 ? `rgba(80,50,32,${0.25 + rnd() * 0.4})` : `rgba(168,110,68,${0.2 + rnd() * 0.3})`; g.beginPath(); g.ellipse(c + Math.cos(a) * r, c + Math.sin(a) * r, 0.5 + rnd() * 1.4, 0.4 + rnd() * 1.0, rnd() * 3, 0, 7); g.fill(); } };
+  rust(PX(0.1462), c); rust(PX(0.0985), PX(0.1008));
+}, true);
+faceTex.repeat.copy(grooveTex.repeat); faceTex.offset.copy(grooveTex.offset); faceTex.wrapS = faceTex.wrapT = THREE.ClampToEdgeWrapping;
+const castTex = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#7a7a7a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 3000; i++) { const v = rnd() < 0.5 ? 50 : 190; g.fillStyle = `rgba(${v},${v},${v},0.45)`; g.beginPath(); g.arc(rnd() * w, rnd() * h, 0.6 + rnd() * 1.4, 0, 7); g.fill(); } });
+castTex.repeat.set(40, 40);
+const castTex2 = castTex.clone(); castTex2.repeat.set(13, 13); castTex2.needsUpdate = true;
+const padTex = canvasTex(1024, 1024, (g, w, h) => { g.fillStyle = '#634632'; g.fillRect(0, 0, w, h); for (let i = 0; i < 70000; i++) { const t = rnd(); g.fillStyle = t < 0.10 ? `rgba(214,206,192,${0.4 + rnd() * 0.4})` : t < 0.5 ? `rgba(30,20,14,${0.3 + rnd() * 0.4})` : `rgba(150,104,70,${0.3 + rnd() * 0.4})`; g.beginPath(); g.ellipse(rnd() * w, rnd() * h, 0.6 + rnd() * 1.5, 0.5 + rnd() * 1.2, rnd() * 3, 0, 7); g.fill(); } }, true);
+padTex.repeat.set(14, 14);
+const ribTex = canvasTex(64, 256, (g, w, h) => { for (let y = 0; y < h; y += 16) { const gr = g.createLinearGradient(0, y, 0, y + 16); gr.addColorStop(0, '#202020'); gr.addColorStop(0.5, '#f0f0f0'); gr.addColorStop(1, '#202020'); g.fillStyle = gr; g.fillRect(0, y, w, 16); } });
+ribTex.repeat.set(1, 6);
+const dashTex = canvasTex(256, 16, (g, w, h) => { g.fillStyle = 'rgba(53,214,255,0.25)'; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 64) { const gr = g.createLinearGradient(x, 0, x + 64, 0); gr.addColorStop(0, 'rgba(53,214,255,0.25)'); gr.addColorStop(0.75, 'rgba(190,245,255,1)'); gr.addColorStop(1, 'rgba(53,214,255,0.25)'); g.fillStyle = gr; g.fillRect(x, 0, 64, h); } }, true);
+dashTex.repeat.set(30, 1);
+
+// ---------- materials ----------
+const cutPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 10);
+const CLIP = [cutPlane];
+const Phys = o => new THREE.MeshPhysicalMaterial(o), Std = o => new THREE.MeshStandardMaterial(o);
+const M = {
+  discFace: Phys({ color: 0xffffff, map: faceTex, metalness: 0.92, roughness: 0.34, roughnessMap: grooveTex, bumpMap: grooveTex, bumpScale: 0.9, envMap: roomEnv, envMapIntensity: 0.6, emissive: 0xff5a1a, emissiveIntensity: 0, clippingPlanes: CLIP }),
+  discEdge: Phys({ color: 0x5f4638, metalness: 0.4, roughness: 0.88, bumpMap: castTex, bumpScale: 0.9, envMap: roomEnv, envMapIntensity: 0.35, emissive: 0xff5a1a, emissiveIntensity: 0, clippingPlanes: CLIP }),
+  discCast: Phys({ color: 0x6a6460, metalness: 0.7, roughness: 0.66, bumpMap: castTex, bumpScale: 0.6, envMap: roomEnv, envMapIntensity: 0.5, emissive: 0xff5a1a, emissiveIntensity: 0, clippingPlanes: CLIP }),
+  hat: Phys({ color: 0x2c3036, metalness: 0.55, roughness: 0.42, clearcoat: 0.3, envMap: roomEnv, envMapIntensity: 0.55, clippingPlanes: CLIP }),
+  stud: Phys({ color: 0xc8cdd3, metalness: 1, roughness: 0.25, envMap: roomEnv, envMapIntensity: 0.75, clippingPlanes: CLIP }),
+  iron: Phys({ color: 0xd9a017, metalness: 0.25, roughness: 0.5, clearcoat: 0.75, clearcoatRoughness: 0.3, bumpMap: castTex2, bumpScale: 0.55, envMap: roomEnv, envMapIntensity: 0.75, clippingPlanes: CLIP }),
+  bracket: Phys({ color: 0x41464d, metalness: 0.6, roughness: 0.55, bumpMap: castTex, bumpScale: 0.6, envMap: roomEnv, envMapIntensity: 0.5, clippingPlanes: CLIP }),
+  chrome: Phys({ color: 0xe6e9ed, metalness: 1, roughness: 0.1, envMap: roomEnv, envMapIntensity: 0.9, clippingPlanes: CLIP }),
+  steel: Phys({ color: 0xbac0c7, metalness: 1, roughness: 0.28, envMap: roomEnv, envMapIntensity: 0.75, clippingPlanes: CLIP }),
+  backing: Phys({ color: 0x15171a, metalness: 0.2, roughness: 0.6, clearcoat: 0.25, clearcoatRoughness: 0.4, envMap: roomEnv, envMapIntensity: 0.7, clippingPlanes: CLIP }),
+  friction: Std({ map: padTex, roughness: 0.95, bumpMap: padTex, bumpScale: 1.4, clippingPlanes: CLIP }),
+  tab: Phys({ color: 0xdfe3e8, metalness: 1, roughness: 0.16, envMap: roomEnv, envMapIntensity: 1.0, clippingPlanes: CLIP }),
+  rubber: Std({ color: 0x1a1b1e, roughness: 0.72, clippingPlanes: CLIP }),
+  fluid: Phys({ color: 0x35d6ff, emissive: 0x35d6ff, emissiveIntensity: 0.4, roughness: 0.15, transparent: true, opacity: 0.85, clippingPlanes: CLIP }),
+  hose: Phys({ color: 0x18191c, roughness: 0.5, clearcoat: 0.5, transparent: true, opacity: 1 }),
+  line: Phys({ color: 0xaab1b9, metalness: 1, roughness: 0.3, envMap: roomEnv, envMapIntensity: 0.7, transparent: true, opacity: 1 }),
+  flow: new THREE.MeshBasicMaterial({ map: dashTex, transparent: true, opacity: 0, depthWrite: false }),
+  alu: Phys({ color: 0xb8bec5, metalness: 1, roughness: 0.32, envMap: roomEnv, envMapIntensity: 0.75, transparent: true, opacity: 1 }),
+  res: Phys({ color: 0xeef1f3, roughness: 0.3, transparent: true, opacity: 0.4, depthWrite: false }),
+  resFluid: Phys({ color: 0x35d6ff, emissive: 0x35d6ff, emissiveIntensity: 0.25, roughness: 0.2, transparent: true, opacity: 0.55, depthWrite: false }),
+  black: Std({ color: 0x141518, roughness: 0.5 }),
+  pedal: Phys({ color: 0xc6cbd1, metalness: 1, roughness: 0.3, envMap: roomEnv, envMapIntensity: 0.85 }),
+  pedalPad: Std({ color: 0x3a3d43, roughness: 0.8, bumpMap: ribTex, bumpScale: 3 }),
+  pivot: Phys({ color: 0xc8cdd3, metalness: 1, roughness: 0.25, envMap: roomEnv }),
+  wave: new THREE.MeshBasicMaterial({ color: 0xffd21f, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
+};
+
+// ---------- section caps (stencil), one colour per material family ----------
+const capInfo = [];
+function capGroup(color, order) {
+  const mat = Std({ color, roughness: 0.62, metalness: 0.15, stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp });
+  const cap = mesh(new THREE.PlaneGeometry(2, 2), mat); cap.rotation.y = Math.PI / 2; cap.renderOrder = order + 1; cap.userData.stencil = true; cap.onAfterRender = r => r.clearStencil(); scene.add(cap);
+  const G = { order, cap, objs: [] }; capInfo.push(G); return G;
+}
+const CAP = { iron: capGroup(0xb58a1c, 2), steel: capGroup(0xe6e9ed, 4), pad: capGroup(0x8a6f58, 6), rubber: capGroup(0x26282c, 8), disc: capGroup(0x5d636b, 10), fluid: capGroup(0x35d6ff, 12), backing: capGroup(0xa4abb3, 14) };
+const stBase = new THREE.MeshBasicMaterial({ depthWrite: false, depthTest: false, colorWrite: false, stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, clippingPlanes: CLIP });
+const stB = stBase.clone(); stB.side = THREE.BackSide; stB.stencilFail = stB.stencilZFail = stB.stencilZPass = THREE.IncrementWrapStencilOp;
+const stF = stBase.clone(); stF.side = THREE.FrontSide; stF.stencilFail = stF.stencilZFail = stF.stencilZPass = THREE.DecrementWrapStencilOp;
+function solid(o, G) { // o: Mesh or InstancedMesh, closed geometry
+  for (const m of [stB, stF]) { let s; if (o.isInstancedMesh) { s = new THREE.InstancedMesh(o.geometry, m, o.count); s.instanceMatrix = o.instanceMatrix; } else s = mesh(o.geometry, m); s.renderOrder = G.order; s.frustumCulled = false; s.userData.stencil = true; o.add(s); G.objs.push(s); }
+  return o;
+}
+function setCut(x) { // x: section plane position, large = no cut
+  cutPlane.constant = x; const on = x < 1;
+  for (const G of capInfo) { G.cap.visible = on; G.cap.position.x = x - 1e-5; for (const s of G.objs) s.visible = on; }
+}
+
+// ---------- geometry helpers ----------
+function ext(shape, depth, bev = 0, segs = 2, curve = 24) { const g = new THREE.ExtrudeGeometry(shape, { depth: Math.max(1e-5, depth - 2 * bev), bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev, bevelSegments: segs, curveSegments: curve }); g.translate(0, 0, bev); return g; }
+function chamfer(pts, c) { const out = []; const n = pts.length; for (let i = 0; i < n; i++) { const p = pts[i]; if (i === 0 || i === n - 1 || p[0] === 0) { out.push(p); continue; } const a = pts[i - 1], b = pts[i + 1]; const la = Math.hypot(a[0] - p[0], a[1] - p[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]); const ca = Math.min(c, la * 0.45), cb = Math.min(c, lb * 0.45); const A = [p[0] + (a[0] - p[0]) / la * ca, p[1] + (a[1] - p[1]) / la * ca], B = [p[0] + (b[0] - p[0]) / lb * cb, p[1] + (b[1] - p[1]) / lb * cb]; for (let k = 0; k <= 4; k++) { const u = k / 4, v = 1 - u; out.push([v * v * A[0] + 2 * u * v * p[0] + u * u * B[0], v * v * A[1] + 2 * u * v * p[1] + u * u * B[1]]); } } return out; }
+function filletShape(pts, c) { const n = pts.length, s = new THREE.Shape(); let first = true; for (let i = 0; i < n; i++) { const p = pts[i], a = pts[(i + n - 1) % n], b = pts[(i + 1) % n]; const la = Math.hypot(a[0] - p[0], a[1] - p[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]); const ca = Math.min(c, la * 0.45), cb = Math.min(c, lb * 0.45); const A = [p[0] + (a[0] - p[0]) / la * ca, p[1] + (a[1] - p[1]) / la * ca], B = [p[0] + (b[0] - p[0]) / lb * cb, p[1] + (b[1] - p[1]) / lb * cb]; if (first) { s.moveTo(...A); first = false; } else s.lineTo(...A); s.quadraticCurveTo(p[0], p[1], B[0], B[1]); } s.closePath(); return s; }
+function lathe(pts, c = 0.0004, n = 64) { const g = new THREE.LatheGeometry(chamfer(pts, c).map(p => new THREE.Vector2(p[0], p[1])), n); g.rotateX(Math.PI / 2); return g; }
+function rrect(x0, y0, x1, y1, r) { const s = new THREE.Shape(); s.moveTo(x0 + r, y0); s.lineTo(x1 - r, y0); s.absarc(x1 - r, y0 + r, r, -Math.PI / 2, 0); s.lineTo(x1, y1 - r); s.absarc(x1 - r, y1 - r, r, 0, Math.PI / 2); s.lineTo(x0 + r, y1); s.absarc(x0 + r, y1 - r, r, Math.PI / 2, Math.PI); s.lineTo(x0, y0 + r); s.absarc(x0 + r, y0 + r, r, Math.PI, Math.PI * 1.5); return s; }
+function holePath(cx, cy, r) { const p = new THREE.Path(); p.absarc(cx, cy, r, 0, Math.PI * 2, true); return p; }
+const shadowAll = o => o.traverse(c => { if (c.isMesh && !c.userData.stencil && !c.material.transparent) { c.castShadow = true; c.receiveShadow = true; } });
+
+// ---------- the disc (rotor): two cast-iron plates joined by vanes ----------
+const DF = 0.013, PT = 0.0085;
+const disc = new THREE.Group(); scene.add(disc);
+{
+  const ring = new THREE.Shape(); ring.absarc(0, 0, R_OUT - 0.0006, 0, Math.PI * 2, false); ring.holes.push(holePath(0, 0, R_IN + 0.0006));
+  const pg = ext(ring, PT, 0.0006, 2, 128);
+  for (const z0 of [-DF, DF - PT]) { const p = solid(mesh(pg, [M.discFace, M.discEdge]), CAP.disc); p.position.z = z0; disc.add(p); }
+  const nv = 36, vg = new THREE.BoxGeometry(0.0046, R_OUT - R_IN - 0.003, 2 * (DF - PT) + 0.0006);
+  const vanes = new THREE.InstancedMesh(vg, M.discCast, nv); const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  for (let i = 0; i < nv; i++) { const a = i / nv * Math.PI * 2; e.set(0, 0, a); q.setFromEuler(e); const r = (R_OUT + R_IN) / 2 - 0.0005; m4.compose(new THREE.Vector3(-Math.sin(a) * r, Math.cos(a) * r, 0), q, new THREE.Vector3(1, 1, 1)); vanes.setMatrixAt(i, m4); }
+  disc.add(solid(vanes, CAP.disc)); disc.userData.vanes = vanes;
+  // hat: the centre that bolts to the hub
+  const hatG = lathe([[0.031, 0.040], [0.079, 0.040], [0.079, DF - PT], [0.1005, DF - PT], [0.1005, DF], [0.086, DF + 0.002], [0.086, 0.0415], [0.081, 0.0465], [0.031, 0.0465]].reverse().concat([[0.031, 0.0465]]), 0.0012, 96);
+  const hat = solid(mesh(hatG, M.hat), CAP.disc); disc.add(hat); disc.userData.hat = hat;
+  const sg = mergeGeometries([new THREE.CylinderGeometry(0.0062, 0.0062, 0.034, 20).translate(0, 0.017, 0), new THREE.CylinderGeometry(0.0068, 0.0058, 0.002, 20).translate(0, 0.035, 0)]); sg.rotateX(Math.PI / 2); sg.translate(0, 0, 0.0465);
+  const studs = new THREE.InstancedMesh(sg, M.stud, 5);
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + 0.3; m4.makeTranslation(Math.cos(a) * 0.0572, Math.sin(a) * 0.0572, 0); studs.setMatrixAt(i, m4); }
+  disc.add(solid(studs, CAP.steel)); disc.userData.studs = studs;
+}
+
+// ---------- caliper (floating, single piston) ----------
+const RC = 0.124, GAP0 = 0.003, BP = 0.005, FT0 = 0.011, TIP = 0.0032;
+const ZF = DF + GAP0 + FT0 + BP; // fingers' inner face (housing coords)
+const calG = new THREE.Group(); calG.position.y = RC; scene.add(calG);
+function sector(r0, r1, a0, a1, n = 28) { const s = new THREE.Shape(); for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; const x = r1 * Math.sin(a), y = r1 * Math.cos(a) - RC; i ? s.lineTo(x, y) : s.moveTo(x, y); } for (let i = n; i >= 0; i--) { const a = a0 + (a1 - a0) * i / n; s.lineTo(r0 * Math.sin(a), r0 * Math.cos(a) - RC); } return s; }
+const PA = 0.45;
+function makePad(withTab) {
+  const g = new THREE.Group();
+  const bp = solid(mesh(ext(sector(0.0975, 0.1472, -0.50, 0.50), BP, 0.0005), M.backing), CAP.backing); g.add(bp);
+  const fr = new THREE.Group(); fr.position.z = BP; g.add(fr);
+  const fl = solid(mesh(ext(sector(0.1015, 0.1455, -PA, -0.013), FT0, 0.0004), M.friction), CAP.pad), frr = solid(mesh(ext(sector(0.1015, 0.1455, 0.013, PA), FT0, 0.0004), M.friction), CAP.pad), fm = solid(mesh(ext(sector(0.1015, 0.1455, -0.013, 0.013), FT0), M.friction), CAP.pad);
+  fr.add(fl, frr, fm);
+  const P = { g, bp, fr, fl, frr, fm, frParts: [fl, frr, fm] };
+  if (withTab) { // wear tab: a strip of soft spring steel; its tip sits TIP above the backing plate
+    const tg = new THREE.Group(); tg.position.set(0, -RC, 0); tg.rotation.z = 0.478; g.add(tg);
+    const TW = 0.0072, TT = 0.0008; // strip width and thickness
+    const prof = new THREE.Shape(); prof.moveTo(-TT / 2, -TW / 2); prof.lineTo(TT / 2, -TW / 2); prof.lineTo(TT / 2, TW / 2); prof.lineTo(-TT / 2, TW / 2); prof.lineTo(-TT / 2, -TW / 2);
+    const z0 = BP + TT / 2, R = 0.0013;
+    const path = new THREE.CurvePath();
+    path.add(new THREE.LineCurve3(new THREE.Vector3(0, 0.1372, z0), new THREE.Vector3(0, 0.1462 - R, z0)));
+    path.add(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0.1462 - R, z0), new THREE.Vector3(0, 0.1462, z0), new THREE.Vector3(0, 0.1462, z0 + R)));
+    path.add(new THREE.LineCurve3(new THREE.Vector3(0, 0.1462, z0 + R), new THREE.Vector3(0, 0.1462, BP + TIP - 0.0009)));
+    path.add(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0.1462, BP + TIP - 0.0009), new THREE.Vector3(0, 0.1462, BP + TIP - TT / 2), new THREE.Vector3(0, 0.1462 - 0.0012, BP + TIP - TT / 2)));
+    path.add(new THREE.LineCurve3(new THREE.Vector3(0, 0.1462 - 0.0012, BP + TIP - TT / 2), new THREE.Vector3(0, 0.1400, BP + TIP - TT / 2)));
+    const sg = new THREE.ExtrudeGeometry(prof, { steps: 90, bevelEnabled: false, extrudePath: path });
+    const strip = mesh(sg, M.tab);
+    const tip = new THREE.Object3D(); tip.position.set(0, 0.1430, BP + TIP - TT / 2);
+    const rv = mesh(mergeGeometries([new THREE.CylinderGeometry(0.0016, 0.0016, 0.0008, 20).translate(0, 0.0004, 0), new THREE.CylinderGeometry(0.0010, 0.0010, 0.0016, 16)]).rotateX(Math.PI / 2), M.steel); rv.position.set(0, 0.1392, BP + TT);
+    const base = strip, arm = rv;
+    tg.add(strip, tip, rv); P.tab = tg; P.tabTip = tip;
+  }
+  return P;
+}
+const padI = makePad(true), padO = makePad(false);
+padO.g.rotation.y = Math.PI; calG.add(padI.g, padO.g);
+// housing (slides along z on the pins)
+const hous = new THREE.Group(); calG.add(hous);
+{
+  const bulge = solid(mesh(lathe([[0, -0.088], [0.0300, -0.088], [0.0365, -0.0815], [0.0365, -0.0375], [0.0335, -0.034], [0.0300, -0.034], [0.0300, -0.037], [0.0272, -0.037], [0.0272, -0.040], [0.0305, -0.040], [0.0305, -0.046], [0.0272, -0.046], [0.0272, -0.080], [0, -0.080]], 0.0045, 96), M.iron), CAP.iron);
+  hous.add(bulge);
+  const leg = rrect(-0.044, -0.012, 0.044, 0.045, 0.014); leg.holes.push(holePath(0, 0, 0.0306));
+  const legM = solid(mesh(ext(leg, 0.018, 0.0035, 4), M.iron), CAP.iron); legM.position.z = -0.052; hous.add(legM);
+  const br = rrect(-0.044, -0.050, 0.044, 0.042, 0.013); br.holes.push((() => { const p = new THREE.Path(); const s = rrect(-0.020, -0.012, 0.020, 0.017, 0.005); p.curves = s.curves; p.currentPoint = s.currentPoint; return p; })());
+  const bg = ext(br, 0.016, 0.004, 4); bg.rotateX(Math.PI / 2); bg.translate(0, 0.047, 0);
+  hous.add(solid(mesh(bg, M.iron), CAP.iron));
+  const fs = filletShape([[-0.044, 0.045], [-0.044, 0.026], [-0.041, 0.018], [-0.041, -0.010], [-0.035, -0.019], [-0.019, -0.019], [-0.013, -0.010], [-0.013, 0.016], [0.013, 0.016], [0.013, -0.010], [0.019, -0.019], [0.035, -0.019], [0.041, -0.010], [0.041, 0.018], [0.044, 0.026], [0.044, 0.045]], 0.005);
+  const fm = solid(mesh(ext(fs, 0.012, 0.003, 4), M.iron), CAP.iron); fm.position.z = ZF; hous.add(fm);
+  for (const sx of [-1, 1]) { // ears that carry the slide pins
+    const arm = solid(mesh(ext(rrect(0.028, -0.015, 0.082, 0.002, 0.0075), 0.016, 0.003, 4), M.iron), CAP.iron); arm.position.z = -0.074; arm.scale.x = sx; hous.add(arm);
+    const boss = solid(mesh(lathe([[0, -0.008], [0.0118, -0.008], [0.0118, 0.008], [0, 0.008]], 0.003, 40), M.iron), CAP.iron); boss.position.set(sx * 0.082, -0.006, -0.066); hous.add(boss);
+  }
+  // banjo fitting (hose in) and bleed screw on top of the piston bore
+  const bj = solid(mesh(new THREE.CylinderGeometry(0.0072, 0.0072, 0.010, 6), M.steel), CAP.steel); bj.position.set(-0.012, 0.040, -0.068); hous.add(bj);
+  const bl = solid(mesh(mergeGeometries([new THREE.CylinderGeometry(0.0045, 0.0045, 0.006, 6).translate(0, 0.003, 0), new THREE.CylinderGeometry(0.0022, 0.0028, 0.008, 16).translate(0, 0.010, 0)]), M.steel), CAP.steel); bl.position.set(0.014, 0.035, -0.078); bl.rotation.z = -0.25; hous.add(bl);
+}
+// piston (cup), seal (square cross-section), dust boot, fluid behind the piston
+const piston = solid(mesh(lathe([[0, -0.044], [0.0268, -0.044], [0.0268, -0.0052], [0.0254, -0.0052], [0.0254, -0.0028], [0.0268, -0.0028], [0.0268, 0], [0.0205, 0], [0.0205, -0.028], [0, -0.028]], 0.0005, 72), M.chrome), CAP.steel);
+hous.add(piston);
+const SEAL_R0 = 0.02685, SEAL_R1 = 0.0304, SEAL_Z0 = -0.0458, SEAL_Z1 = -0.0402;
+// closed square ring: lathe of a closed square profile
+const sealM = solid(mesh(lathe([[SEAL_R0, SEAL_Z0], [SEAL_R1, SEAL_Z0], [SEAL_R1, SEAL_Z1], [SEAL_R0, SEAL_Z1], [SEAL_R0, SEAL_Z0 + 0.00001]], 0.0003, 72), M.rubber), CAP.rubber);
+hous.add(sealM); const sealPos0 = Float32Array.from(sealM.geometry.attributes.position.array);
+const bootPts = []; { const n = 7; bootPts.push([0.0296, 0]); for (let i = 0; i <= n; i++) { const u = i / n; bootPts.push([0.0262 + 0.0034 * (i % 2 ? 1 : 0.15) + 0.0006 * (1 - u), u]); } bootPts.push([0.0252, 1]); }
+const bootOuter = bootPts.map(p => [p[0], p[1]]), bootInner = bootPts.slice().reverse().map(p => [p[0] - 0.0009, p[1]]);
+const bootGeo = new THREE.LatheGeometry([...bootOuter, ...bootInner, bootOuter[0]].map(p => new THREE.Vector2(p[0], p[1])), 64); bootGeo.rotateX(Math.PI / 2);
+const boot = solid(mesh(bootGeo, M.rubber), CAP.rubber); hous.add(boot);
+const chamber = solid(mesh(new THREE.CylinderGeometry(0.0271, 0.0271, 1, 48).rotateX(Math.PI / 2).translate(0, 0, 0.5), M.fluid), CAP.fluid); hous.add(chamber);
+// slide pins (bolted to the caliper ears) and their rubber boots
+const pins = [], pinBoots = [];
+for (const sx of [-1, 1]) {
+  const pin = solid(mesh(mergeGeometries([new THREE.CylinderGeometry(0.0055, 0.0055, 0.058, 24).translate(0, 0.029, 0), new THREE.CylinderGeometry(0.0085, 0.0085, 0.006, 6).translate(0, -0.003, 0)]).rotateX(Math.PI / 2), M.steel), CAP.steel);
+  pin.position.set(sx * 0.082, -0.006, -0.074); hous.add(pin); pins.push(pin);
+}
+// bracket (fixed): carries the pads and the pin bores
+const brk = new THREE.Group(); calG.add(brk);
+{
+  const bs = new THREE.Shape(); [[-0.094, 0.002], [-0.070, 0.002], [-0.058, -0.042], [0.058, -0.042], [0.070, 0.002], [0.094, 0.002], [0.082, -0.072], [-0.082, -0.072]].forEach((p, i) => i ? bs.lineTo(...p) : bs.moveTo(...p));
+  bs.holes.push(holePath(-0.046, -0.060, 0.0062), holePath(0.046, -0.060, 0.0062));
+  const body = solid(mesh(ext(bs, 0.014, 0.0015), M.bracket), CAP.iron); body.position.z = -0.054; brk.add(body);
+  for (const sx of [-1, 1]) {
+    const boss = solid(mesh(lathe([[0.0059, -0.054], [0.0108, -0.054], [0.0108, -0.018], [0.0059, -0.018]], 0.0006, 40), M.bracket), CAP.iron); boss.position.set(sx * 0.082, -0.006, 0); brk.add(boss);
+    const arm = solid(mesh(ext(rrect(-0.006, 0.030, 0.006, 0.042, 0.003), 0.084, 0.0012), M.bracket), CAP.iron); arm.position.set(sx * 0.080, 0, -0.052); brk.add(arm);
+    const pb = solid(mesh(new THREE.CylinderGeometry(1, 1, 1, 24, 6, false).rotateX(Math.PI / 2).translate(0, 0, 0.5), M.rubber), CAP.rubber); pb.position.set(sx * 0.082, -0.006, -0.058); pb.scale.set(0.0082, 0.0082, 0.004); brk.add(pb); pinBoots.push(pb);
+    for (const bx of [-1]) { const bolt = mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.007, 6).rotateX(Math.PI / 2), M.steel); bolt.position.set(sx * 0.046, -0.060, -0.0575); brk.add(bolt); }
+  }
+}
+
+// ---------- hydraulics: pedal, master cylinder, line, hose ----------
+const hyd = new THREE.Group(); scene.add(hyd);
+const MC = { x: -0.045, y: 0.33, z0: -0.185, z1: -0.085 };
+const mcBody = new THREE.Group(); hyd.add(mcBody);
+const mcIn = new THREE.Group(); hyd.add(mcIn);
+let mcPiston, mcFluid, pushrod, pedalArm, resFluid;
+{
+  const body = mesh(lathe([[0, MC.z0], [0.019, MC.z0], [0.019, MC.z0 + 0.006], [0.017, MC.z0 + 0.008], [0.017, MC.z1 - 0.004], [0.0145, MC.z1], [0, MC.z1]], 0.0008, 48), M.alu); body.position.set(MC.x, MC.y, 0); mcBody.add(body);
+  const fl = mesh(ext(rrect(-0.032, -0.028, 0.032, 0.028, 0.006), 0.006, 0.001), M.alu); fl.position.set(MC.x, MC.y, MC.z0 - 0.004); mcBody.add(fl);
+  const port = mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.012, 6), M.alu); port.position.set(MC.x, MC.y - 0.018, MC.z1 + 0.012); mcBody.add(port);
+  for (const z of [MC.z0 + 0.03, MC.z0 + 0.07]) { const nk = mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.012, 16), M.alu); nk.position.set(MC.x, MC.y + 0.021, z); mcBody.add(nk); }
+  const res = mesh(ext(rrect(-0.018, -0.040, 0.018, 0.040, 0.008), 0.034, 0.003), M.res); res.rotation.x = Math.PI / 2; res.position.set(MC.x, MC.y + 0.062, MC.z0 + 0.05); hyd.add(res); mcBody.userData.res = res;
+  resFluid = mesh(new THREE.BoxGeometry(0.031, 0.022, 0.074), M.resFluid); resFluid.position.set(MC.x, MC.y + 0.040, MC.z0 + 0.05); hyd.add(resFluid);
+  const cap = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.008, 32), M.black); cap.position.set(MC.x, MC.y + 0.066, MC.z0 + 0.05); hyd.add(cap);
+  mcPiston = mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.030, 32).rotateX(Math.PI / 2), M.steel); mcIn.add(mcPiston);
+  mcFluid = mesh(new THREE.CylinderGeometry(0.0128, 0.0128, 1, 32).rotateX(Math.PI / 2).translate(0, 0, 0.5), M.fluid.clone()); mcFluid.material.clippingPlanes = []; mcIn.add(mcFluid);
+  mcIn.visible = false;
+  pushrod = mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 1, 16).rotateX(Math.PI / 2).translate(0, 0, 0.5), M.steel.clone()); pushrod.material.clippingPlanes = []; hyd.add(pushrod);
+  const PIVY = 0.435, PIVZ = -0.275;
+  pedalArm = new THREE.Group(); pedalArm.position.set(MC.x, PIVY, PIVZ); hyd.add(pedalArm);
+  const as = new THREE.Shape(); [[-0.008, 0.012], [0.008, 0.012], [0.010, -0.12], [0.004, -0.205], [-0.006, -0.215], [-0.012, -0.12]].forEach((p, i) => i ? as.lineTo(...p) : as.moveTo(...p));
+  const ag = ext(as, 0.008, 0.0012); ag.translate(0, 0, -0.004); ag.rotateY(Math.PI / 2); const arm = mesh(ag, M.pedal); pedalArm.add(arm);
+  const pad = mesh(ext(rrect(-0.032, -0.022, 0.032, 0.022, 0.008), 0.012, 0.003), M.pedalPad); pad.position.set(0, -0.222, -0.018); pad.rotation.x = 0.12; pedalArm.add(pad);
+  const pv = mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.03, 20).rotateZ(Math.PI / 2), M.pivot); pedalArm.add(pv);
+  const bracketP = mesh(ext(rrect(-0.02, -0.02, 0.02, 0.03, 0.006), 0.004, 0.001), M.pedal); bracketP.rotation.y = Math.PI / 2; bracketP.position.set(-0.018, 0, 0); pedalArm.parent.add(bracketP); bracketP.position.set(MC.x - 0.018, PIVY, PIVZ + 0.0);
+  const clev = mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.018, 12).rotateZ(Math.PI / 2), M.pivot); clev.position.set(0, -0.105, 0.004); pedalArm.add(clev); pedalArm.userData.clev = clev;
+}
+// steel line from the master cylinder, then a rubber hose to the caliper
+const J = new THREE.Vector3(-0.016, 0.215, -0.092);
+const lineCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(MC.x, MC.y - 0.024, MC.z1 + 0.012), new THREE.Vector3(MC.x, MC.y - 0.06, MC.z1 + 0.004), new THREE.Vector3(-0.036, 0.245, -0.086), J]);
+const HS = 0.72; hyd.scale.setScalar(HS); hyd.position.copy(J).multiplyScalar(1 - HS);
+const lineM = mesh(new THREE.TubeGeometry(lineCurve, 80, 0.0032, 12), M.line); hyd.add(lineM);
+const lineF = mesh(new THREE.TubeGeometry(lineCurve, 80, 0.0019, 8), M.flow); lineF.renderOrder = 20; hyd.add(lineF);
+const jnt = mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 0.014, 6), M.line); jnt.position.copy(J); hyd.add(jnt);
+let hoseM = null, hoseF = null, hoseKey = 1;
+const _hv = new THREE.Vector3();
+function updateHose(hz) {
+  if (Math.abs(hz - hoseKey) < 0.0004) return; hoseKey = hz;
+  const F = new THREE.Vector3(-0.012, RC + 0.045, -0.068 + hz).sub(hyd.position).divideScalar(HS);
+  const Jb = J.clone().add(new THREE.Vector3(0, -0.006, 0)); const c = new THREE.CatmullRomCurve3([Jb, Jb.clone().lerp(F, 0.33).add(new THREE.Vector3(0, -0.004, 0.004)), Jb.clone().lerp(F, 0.66).add(new THREE.Vector3(0, -0.006, 0.006)), F]);
+  if (hoseM) { hoseM.geometry.dispose(); hoseF.geometry.dispose(); }
+  else { hoseM = mesh(new THREE.BufferGeometry(), M.hose); hoseF = mesh(new THREE.BufferGeometry(), M.flow); hoseF.renderOrder = 20; hyd.add(hoseM, hoseF); }
+  hoseM.geometry = new THREE.TubeGeometry(c, 40, 0.0052, 14); hoseF.geometry = new THREE.TubeGeometry(c, 40, 0.0022, 8);
+}
+// squeal: rings that spread from the wear tab
+const waves = []; for (let i = 0; i < 4; i++) { const w = mesh(new THREE.RingGeometry(0.93, 1, 64), M.wave.clone()); w.renderOrder = 30; scene.add(w); waves.push(w); }
+
+shadowAll(scene);
+
+// ---------- state ----------
+const S = { press: 0, wear: 0, cut: 0, xray: 0, exp: 0, heat: 0, squeal: 0, spin: 0, ang: 0, ghost: 0, hideCal: 0 };
+const ghostMeshes = [], ghostMats = new Map();
+for (const root of [hous, brk]) root.traverse(o => {
+  if (!o.isMesh || o.userData.stencil) return; let p = o; while (p && p !== hous && p !== brk) { if (p === piston || p === sealM || p === boot || p === chamber) return; p = p.parent; }
+  if (!ghostMats.has(o.material)) { const m = o.material.clone(); m.clippingPlanes = o.material.clippingPlanes; m.userData.base = o.material; ghostMats.set(o.material, m); }
+  o.material = ghostMats.get(o.material); ghostMeshes.push(o);
+});
+let ghostOn = null;
+function setGhost(g) {
+  const on = g > 0.002;
+  for (const m of ghostMats.values()) { m.opacity = 1 - 0.93 * g; if (on !== ghostOn) { m.transparent = on; m.needsUpdate = true; } m.depthWrite = g < 0.5; }
+  if (on !== ghostOn) for (const o of ghostMeshes) o.castShadow = !on;
+  ghostOn = on;
+}
+const _tip = new THREE.Vector3();
+function applyState(tNow) {
+  const dw = (FT0 - TIP) * S.wear, FT = FT0 - dw;
+  const gi = GAP0 * (1 - clamp01(S.press / 0.5)), go = GAP0 * (1 - clamp01((S.press - 0.5) / 0.5));
+  const hz = go - GAP0 - dw; // housing slides inboard as the outer pad closes and as the pads wear
+  const zp = -(DF + gi + FT + BP);
+  const E = S.exp;
+  hous.position.set(0, E * 0.11, hz - E * 0.10);
+  piston.position.z = (zp - hz) - E * 0.06;
+  sealM.position.z = -E * 0.075; boot.position.z = 0;
+  // seal twist: its inner edge is dragged along by the piston
+  { const p = sealM.geometry.attributes.position, a = p.array, s = 0.0011 * clamp01(S.press / 0.5) * (1 - E); for (let i = 0; i < p.count; i++) { const x = sealPos0[i * 3], y = sealPos0[i * 3 + 1]; const r = Math.hypot(x, y); a[i * 3 + 2] = sealPos0[i * 3 + 2] + s * clamp01((SEAL_R1 - r) / (SEAL_R1 - SEAL_R0)); } p.needsUpdate = true; }
+  // boot from the housing mouth to the piston groove
+  { const z0 = -0.0355, z1 = (zp - hz) - E * 0.06 - 0.0040; boot.position.z = z0; boot.scale.z = Math.max(0.0005, z1 - z0); boot.position.x = 0; }
+  const back = (zp - hz) - E * 0.06 - 0.044; chamber.position.z = -0.080; chamber.scale.z = Math.max(0.0002, back + 0.080); chamber.visible = E < 0.02;
+  padI.g.position.set(0, E * 0.05, zp - E * 0.035);
+  padO.g.position.set(0, E * 0.05, DF + go + FT + BP + E * 0.05);
+  for (const P of [padI, padO]) { P.fr.scale.z = FT / FT0; P.fm.scale.z = Math.max(0.03, (FT - 0.0035) / FT); }
+  for (let i = 0; i < 2; i++) { const pb = pinBoots[i]; const z0 = -0.058 + hz - E * 0.10; pb.position.z = z0; pb.scale.z = Math.max(0.0005, -0.054 - z0) * (E > 0.02 ? 0 : 1); pb.visible = E < 0.02; }
+  brk.position.set(0, -E * 0.02, -E * 0.03);
+  disc.rotation.z = S.ang; disc.position.z = E * 0.10;
+  // master cylinder + pedal
+  const travel = 0.012 * S.press;
+  pedalArm.rotation.x = -0.15 * S.press;
+  const clevW = hyd.worldToLocal(pedalArm.userData.clev.getWorldPosition(_hv)); const rodEnd = MC.z0 + 0.010 + travel;
+  pushrod.position.set(MC.x, clevW.y, clevW.z); pushrod.scale.set(1, 1, Math.max(0.01, rodEnd - clevW.z)); pushrod.lookAt(MC.x, MC.y, rodEnd); pushrod.rotateY(0);
+  { const dir = new THREE.Vector3(MC.x, MC.y, rodEnd).sub(clevW); const L = dir.length(); pushrod.scale.set(1, 1, L); pushrod.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir.normalize()); }
+  mcPiston.position.set(MC.x, MC.y, MC.z0 + 0.025 + travel); mcFluid.position.set(MC.x, MC.y, MC.z0 + 0.040 + travel); mcFluid.scale.z = (MC.z1 - 0.006) - (MC.z0 + 0.040 + travel);
+  M.alu.opacity = 1 - 0.75 * S.xray; M.alu.depthWrite = S.xray < 0.5; mcIn.visible = S.xray > 0.02;
+  M.hose.opacity = M.line.opacity = 1 - 0.7 * S.xray; M.hose.depthWrite = M.line.depthWrite = S.xray < 0.5;
+  M.flow.opacity = S.xray; M.fluid.emissiveIntensity = 0.35 + 0.5 * S.press; mcFluid.material.emissiveIntensity = M.fluid.emissiveIntensity;
+  updateHose(hz);
+  M.discFace.emissiveIntensity = M.discCast.emissiveIntensity = M.discEdge.emissiveIntensity = 0.9 * S.heat;
+  setCut(S.cut > 0.001 ? 0.30 - 0.30 * S.cut : 10); setGhost(S.ghost);
+  hous.visible = brk.visible = !(S.hideCal && S.ghost > 0.97);
+  hyd.visible = !S.hideHyd;
+  // wear tab tip and squeal rings
+  padI.tabTip.getWorldPosition(_tip); _tip.z = -DF - 0.0006;
+  const k0 = S.squeal;
+  waves.forEach((w, i) => { const k = frac(tNow * 1.7 + i / waves.length); w.position.copy(_tip); w.quaternion.copy(camera.quaternion); const s = (0.002 + 0.013 * k) * Math.min(RENDER ? 8 : 2.2, Math.max(1, camera.position.distanceTo(_tip) / 0.11)); w.scale.set(s, s, s); w.material.opacity = k0 * (1 - k) * 0.95; w.visible = k0 > 0.01; });
+}
+function tabTouches() { return S.wear > 0.985 && S.press > 0.45; }
+
+// ---------- Reel timeline (texts kept here so they are easy to change) ----------
+const HF = 1 / 60, C1 = 3.2 - HF, C2 = 6.6 - HF, C3 = 10.0 - HF, C4 = 13.6 - HF, END_T = 15.2 - HF, DUR = 17.0; // cuts fall between frames
+const CAPS = [
+  [0.0, C1, 'Some brake pads are<br>built to <b>squeal</b><br>when worn'],
+  [C1, C2, 'Your pedal pushes<br><b>fluid</b>, not the pads', 1480],
+  [C2, C3, 'The fluid pushes a <b>piston</b><br>and the pads <b>squeeze</b><br>the disc'],
+  [C3, C4, 'As the pads wear thin,<br>a <b>steel tab</b><br>rubs the disc'],
+  [C4, END_T, 'That squeal means<br><b>service is due</b>'],
+];
+const UPY = [0, 1, 0], UPZ = [0, 0, 1];
+const UPZ_ = [0, 0, -1];
+const TABP = [-0.1562, 0.1046, -0.0225], TABQ = [-0.0636, 0.1253, -0.0175]; // low, edge-on view of the pad end: disc below, pad above
+const TABP2 = TABP.map((v, k) => v + 0.10 * (TABQ[k] - v));
+const CAMK = [ // [t, position, target, up, fov, ease]
+  [0.0, [-0.400, 0.340, -0.500], [-0.020, 0.110, -0.040], UPY, 30, 'out'],
+  [1.7, TABP, TABQ, UPZ_],
+  [C1, TABP2, TABQ, UPZ_],
+  [C1 + 0.0001, [-0.6560, 0.4200, -0.7420], [-0.032, 0.232, -0.140], UPY],
+  [C2, [-0.6300, 0.4120, -0.7180], [-0.032, 0.232, -0.140], UPY],
+  [C2 + 0.0001, [0.320, 0.230, -0.060], [0.0, 0.135, -0.035], UPY, 29],
+  [C3, [0.300, 0.225, -0.058], [0.0, 0.135, -0.035], UPY, 29],
+  [C3 + 0.0001, TABP, TABQ, UPZ_],
+  [C4, TABP2, TABQ, UPZ_],
+  [C4 + 0.0001, [-0.360, 0.300, -0.440], [-0.025, 0.115, -0.040], UPY],
+  [END_T, [-0.400, 0.340, -0.500], [-0.020, 0.110, -0.040], UPY],
+  [END_T + 0.0001, [0.52, 0.36, 0.62], [0.0, 0.19, -0.06], UPY],
+  [17.0, [0.58, 0.38, 0.70], [0.0, 0.19, -0.06], UPY],
+];
+function camAt(t) {
+  const K = CAMK; let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++;
+  const [ta, pa, qa, ua, fa = 30, em] = K[i], [tb, pb, qb, ub, fb = 30] = K[i + 1]; const x = clamp01((t - ta) / (tb - ta)); const u = em === 'out' ? 1 - Math.pow(1 - x, 2.6) : ease(x);
+  const l = (a, b) => a.map((v, k) => v + (b[k] - v) * u); const up = l(ua, ub || ua); const n = Math.hypot(...up) || 1; return [l(pa, pb), l(qa, qb), up.map(v => v / n), fa + (fb - fa) * u];
+}
+function stateAt(t) {
+  S.cut = 0;
+  S.hideCal = 0;
+  if (t < C1) { S.wear = 1; S.press = 1; S.xray = 0; S.spin = 9; S.squeal = 1; S.ghost = seg(t, 0.12, 0.5); S.hideCal = 1; }
+  else if (t < C2) { S.wear = 0; S.press = seg(t, 3.9, 5.1); S.xray = 1; S.spin = 4.5 - 3 * S.press; S.squeal = 0; S.ghost = 0; }
+  else if (t < C3) { S.wear = 0; S.press = seg(t, 7.3, 8.7); S.xray = 1; S.spin = 2.2 - 1.6 * S.press; S.squeal = 0; S.ghost = 1; }
+  else if (t < C4) { S.wear = seg(t, 10.4, 12.5); S.press = 1; S.xray = 0; S.spin = 5; S.squeal = seg(t, 12.45, 12.65); S.ghost = 1; S.hideCal = 1; }
+  else { S.wear = 1; S.press = 1; S.xray = 0; S.spin = 5; S.squeal = 1; S.ghost = 0; }
+  S.exp = t >= END_T ? 0.6 * seg(t, END_T + 0.3, END_T + 1.5) : 0;
+  S.hideHyd = 0;
+  if (t >= END_T) { S.squeal = 0; S.press = 0; S.wear = 0; S.spin = 2; S.ghost = 0; S.hideHyd = 1; }
+  S.heat = 0;
+  if (window.stOverride) Object.assign(S, window.stOverride);
+}
+const TAGS = [ // [t0, t1, id, part anchor fn, title, sub, colour, side]
+  [1.4, 3.1, 0, () => padI.tabTip.localToWorld(_tg.set(0, 0.0012, 0)), 'WEAR TAB', 'soft steel', '#FFD21F', 'L'],
+  [7.0, 9.9, 0, () => piston.localToWorld(_tg.set(0, 0.022, -0.012)), 'PISTON', 'pushed by fluid', '#35D6FF', 'R'],
+  [7.0, 9.9, 1, () => padI.fl.localToWorld(_tg.set(-0.022, 0.010, FT0 / 2)), 'PADS', 'squeeze the disc', '#FFD21F', 'L'],
+  [3.6, 6.5, 0, () => hyd.localToWorld(_tg.set(MC.x, MC.y, (MC.z0 + MC.z1) / 2)), 'MASTER CYLINDER', 'pedal pushes its piston', '#35D6FF', 'R'],
+  [4.0, 6.5, 1, () => hyd.localToWorld(lineCurve.getPoint(0.75, _tg)), 'BRAKE FLUID', "can't be squeezed", '#35D6FF', 'R'],
+  [10.3, 13.5, 0, () => padI.tabTip.localToWorld(_tg.set(0, 0.0012, 0)), 'WEAR TAB', 'soft steel', '#FFD21F', 'L'],
+];
+const _tg = new THREE.Vector3();
+function placeTags(t) {
+  const svg = document.getElementById('tagl'); let any = false;
+  for (const id of [0, 1]) { const T = TAGS.find(x => x[2] === id && t >= x[0] && t < x[1]); const el = document.getElementById('tg' + id), ln = document.getElementById('tl' + id), cc = document.getElementById('tc' + id);
+    if (!T) { el.style.display = 'none'; ln.style.display = cc.style.display = 'none'; continue; } any = true;
+    const v = T[3]().project(camera); const px = (v.x + 1) / 2 * 1080, py = (1 - v.y) / 2 * 1920; const a = Math.min(1, (t - T[0]) / 0.25);
+    const k = T[4] + T[5]; if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = T[4] + '<small>' + T[5] + '</small>'; el.style.borderColor = el.style.color = T[6]; }
+    el.style.display = 'block'; el.style.opacity = a; ln.style.display = cc.style.display = ''; ln.style.opacity = cc.style.opacity = a;
+    const w = el.offsetWidth; const bx = T[7] === 'L' ? 60 : 1020 - w; const by = Math.max(640, Math.min(1760, py + (id ? 170 : -190)));
+    el.style.left = bx + 'px'; el.style.top = by + 'px'; const lx = T[7] === 'L' ? bx + w : bx;
+    ln.setAttribute('x1', lx); ln.setAttribute('y1', by); ln.setAttribute('x2', px); ln.setAttribute('y2', py); ln.setAttribute('stroke', T[6]); cc.setAttribute('cx', px); cc.setAttribute('cy', py); cc.setAttribute('fill', T[6]); }
+  svg.style.display = any ? 'block' : 'none';
+}
+const lbEls = [document.getElementById('lb0'), document.getElementById('lb1')];
+function placeLabelsRender(t) {
+  const el = lbEls[0];
+  if (t < C3 || t >= C4) { el.style.display = 'none'; return; }
+  const worn = S.wear > 0.97; const [a, b, c] = worn ? ['WORN', 'tab touches the disc', '#FFD21F'] : S.wear < 0.03 ? ['NEW', 'tab clear of the disc', '#35D6FF'] : ['WEARING', 'pad getting thinner', '#e4e7ec'];
+  const k = a + b; if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = a + '<small>' + b + '</small>'; el.style.borderColor = el.style.color = c; }
+  el.style.display = 'block'; el.style.left = '540px'; el.style.top = '1560px';
+}
+let curCap = -1;
+function captionAt(t) {
+  const cap = document.getElementById('cap'), end = document.getElementById('end');
+  let idx = -1; CAPS.forEach((c, i) => { if (t >= c[0] && t < c[1]) idx = i; });
+  if (idx !== curCap) { curCap = idx; if (idx >= 0) { document.getElementById('capt').innerHTML = CAPS[idx][2].split('<br>').map(x => '<span>' + x + '</span>').join(''); cap.style.top = (CAPS[idx][3] || 240) + 'px'; cap.style.display = 'block'; } else cap.style.display = 'none'; }
+  end.style.display = t >= END_T + 0.1 ? 'flex' : 'none'; end.style.opacity = Math.min(1, (t - END_T - 0.1) / 0.3);
+}
+let tPrev = 0;
+function advance(t) { const dt = Math.max(0, t - tPrev); tPrev = t; stateAt(t); S.ang -= dt * S.spin; }
+window.renderAt = (t) => {
+  while (t - tPrev > 0.05) advance(tPrev + 1 / 30);
+  advance(t);
+  const [p, q, up, fov] = window.camOverride || camAt(t); camera.up.set(...(up || UPY)); camera.position.set(...p); camera.lookAt(...q); if (camera.fov !== (fov || 30)) { camera.fov = fov || 30; camera.updateProjectionMatrix(); } camera.updateMatrixWorld();
+  applyState(t);
+  dashTex.offset.x = -S.press * 4;
+  placeTags(t); placeLabelsRender(t); captionAt(t);
+  renderer.render(scene, camera);
+  return true;
+};
+
+// ---------- interactive page ----------
+const TXT = {
+  intro: ['Inside a car disc brake', 'Tap a button to see how it stops the wheel, or drag to turn the model.', '3D model built by ToolStack. Free, no login.'],
+  brake: ['The whole brake', 'A pedal, a master cylinder, a fluid line and a caliper that squeezes a spinning disc. Press the brake to try it.', 'Source: Wikipedia, "Hydraulic brake".'],
+  pressure: ['Pressure', 'The pedal pushes a piston in the master cylinder. Brake fluid can\'t be squeezed, so the push travels down the line to the caliper.', 'Source: Wikipedia, "Hydraulic brake".'],
+  clamp: ['Clamp', 'Fluid pushes the piston, the piston pushes the inner pad, and the caliper slides on its pins to pull the outer pad in too.', 'Source: Wikipedia, "Disc brake" (floating caliper).'],
+  vents: ['Vented disc', 'Braking turns the car\'s motion into heat. Vanes between the two iron faces let air carry it away.', 'Source: Wikipedia, "Disc brake".'],
+  wear: ['Wear tab', 'A small steel tab sits on some pads. When the pad gets thin, the tab rubs the disc and squeals. Tap "Wear the pads". Not every squeal is the tab: brakes can also squeal from vibration.', 'Source: Wikipedia, "Disc brake".'],
+  worn: ['Worn pads', 'The pad is thin now, so the steel tab rubs the spinning disc. That squeal means service is due. Not every squeal is the tab: brakes can also squeal from vibration.', 'Source: Wikipedia, "Disc brake".'],
+  parts: ['12 parts', 'Tap a number to see what each part does.', 'Sources under each part.'],
+  apart: ['Pulled apart', 'Disc, pads, piston, seal and caliper, moved apart.', '3D model built by ToolStack.'],
+};
+// 12 real parts: name, what it does, source (texts kept here so they are easy to change)
+const WDB = 'Wikipedia, "Disc brake"', WHB = 'Wikipedia, "Hydraulic brake"';
+const housParts = hous.children.filter(o => o !== piston && o !== sealM && o !== boot && o !== chamber && !pins.includes(o));
+const SC = new THREE.Object3D();
+const PARTS = [
+  { k: 'disc', name: 'Brake disc', txt: 'Spins with the wheel. The pads squeeze it to slow the car down.', src: 'Source: ' + WDB + '.', objs: () => [disc], at: () => [SC, [0.105, -0.075, -DF]], view: [[0.45, 0.25, -0.86], [0, 0.02, 0], 0.34] },
+  { k: 'vanes', name: 'Cooling vanes', txt: 'This disc has two iron faces joined by vanes. Air flows between them and carries heat away.', src: 'Source: ' + WDB + ' (vented discs).', objs: () => [disc.userData.vanes], at: () => [SC, [0.0, -R_OUT + 0.004, 0]], view: [[0.25, -0.92, -0.30], [0, -0.146, 0], 0.07], ghost: 0 },
+  { k: 'caliper', name: 'Caliper', txt: 'Holds the piston and the pads. This one floats: it slides on two pins, so one piston can squeeze both pads.', src: 'Source: ' + WDB + ' (floating caliper).', objs: () => housParts, at: () => [hous, [0.041, 0.032, -0.044]], view: [[0.55, 0.40, -0.73], [0, 0.13, -0.03], 0.2], ghost: 0 },
+  { k: 'piston', name: 'Piston', txt: 'Brake fluid pushes it out of the caliper, and it presses the inner pad onto the disc.', src: 'Sources: ' + WDB + '; ' + WHB + '.', objs: () => [piston], at: () => [piston, [-0.0268, -0.004, -0.030]], view: [[0.32, 0.095, -0.025], [0, 0.135, -0.035], 0.11], ghost: 1, pump: 1 },
+  { k: 'seal', name: 'Square seal', txt: 'A rubber ring with a square cross-section. It twists as the piston moves out, then pulls it back a little when you let go.', src: 'Source: ' + WDB + '.', objs: () => [sealM], at: () => [hous, [0, -SEAL_R1, (SEAL_Z0 + SEAL_Z1) / 2]], view: [[0.32, 0.12, -0.04], [0, 0.148, -0.045], 0.075], ghost: 1, pump: 1 },
+  { k: 'boot', name: 'Dust boot', txt: 'A rubber boot around the piston that keeps dirt and water out of the cylinder.', src: 'Source: ' + WDB + '.', objs: () => [boot], at: () => [hous, [0.0285, -0.010, -0.031]], view: [[0.32, 0.14, -0.06], [0, 0.148, -0.034], 0.075], ghost: 1 },
+  { k: 'pads', name: 'Brake pads', txt: 'Friction material on a steel backing plate, one on each side of the disc. They wear down with use.', src: 'Source: ' + WDB + '.', objs: () => [padI.bp, ...padI.frParts, padO.bp, ...padO.frParts], at: () => [padO.g, [0.034, 0.002, BP + 0.006]], view: [[0.32, 0.20, -0.02], [0, 0.135, -0.010], 0.12], ghost: 1 },
+  { k: 'tab', name: 'Wear tab', txt: 'A soft steel tab on the inner pad. When the pad is thin, it rubs the disc and squeals: time for new pads.', src: 'Source: ' + WDB + '.', objs: () => [padI.tab], at: () => [padI.tabTip, [0, 0, 0]], view: [[-0.0926, -0.0207, -0.0120], [-0.0636, 0.1253, -0.0175], 0.045], ghost: 1 },
+  { k: 'pins', name: 'Slide pins', txt: 'Two greased pins the caliper slides on. Rubber boots keep them clean.', src: 'Sources: US patent 4,331,221; ' + WDB + ' (floating caliper).', objs: () => [...pins, ...pinBoots], at: () => [pins[1], [0, 0, 0.030]], view: [[0.75, 0.30, -0.55], [0.07, 0.12, -0.04], 0.12], ghost: 0 },
+  { k: 'pedal', name: 'Brake pedal', txt: 'Your foot pushes it. A rod passes the push on to the master cylinder.', src: 'Source: ' + WHB + '.', objs: () => [pedalArm], at: () => [pedalArm, [0, -0.222, -0.018]], view: [[0.9, 0.15, -0.35], [-0.037, 0.29, -0.20], 0.24], pump: 1 },
+  { k: 'mc', name: 'Master cylinder', txt: 'The pushrod moves its piston, which pushes on the brake fluid and raises the pressure in the whole system.', src: 'Source: ' + WHB + '.', objs: () => [mcBody, mcBody.userData.res], at: () => [hyd, [MC.x, MC.y + 0.019, (MC.z0 + MC.z1) / 2]], view: [[0.9, 0.3, -0.25], [-0.037, 0.31, -0.13], 0.15], xray: 1, pump: 1 },
+  { k: 'line', name: 'Brake line and hose', txt: 'A steel line and a flexible hose carry the fluid to the caliper. The hose lets the wheel move.', src: 'Source: ' + WHB + '.', objs: () => [lineM, hoseM], at: () => [hyd, lineCurve.getPoint(0.6)], view: [[0.8, 0.25, -0.55], [-0.02, 0.21, -0.09], 0.16], xray: 1, pump: 1 },
+];
+// highlight: swap the selected part's materials for glowing copies (they follow the see-through fade)
+const _hl = new Map(); let hlList = [], hlK = 0;
+function hlMat(m) { if (!_hl.has(m)) { const c = m.clone(); c.clippingPlanes = m.clippingPlanes; c.emissive = new THREE.Color(0xffd21f); c.emissiveIntensity = 0; _hl.set(m, c); } return _hl.get(m); }
+function highlight(objs) {
+  for (const [o, m] of hlList) o.material = m; hlList = [];
+  for (const ob of objs || []) if (ob) ob.traverse(o => { if (o.isMesh && !o.userData.stencil && o.material && o.material.emissive) { hlList.push([o, o.material]); o.material = hlMat(o.material); } });
+}
+function pulseHL(t) { const k = hlK * (0.16 + 0.10 * Math.sin(t * 5)); for (const [o, m] of hlList) { const c = o.material; c.emissiveIntensity = k; if (c.transparent !== m.transparent) { c.transparent = m.transparent; c.needsUpdate = true; } c.opacity = m.opacity; c.depthWrite = m.depthWrite; } }
+const _pa = new THREE.Vector3();
+function partScreen(P) { const [o, v] = P.at(); _pa.set(v.x !== undefined ? v.x : v[0], v.y !== undefined ? v.y : v[1], v.z !== undefined ? v.z : v[2]); o.localToWorld(_pa); _pa.project(camera); return _pa; }
+if (!RENDER) {
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.minDistance = 0.03; controls.maxDistance = 2.2;
+  let mode = 'whole', ghostV = 0, exp = 0, expS = 0, wheelOn = true, held = false, wearOn = false, fly = null, sel = -1, tPump = 0;
+  const cur = { press: 0, wear: 0, ghost: 0, xray: 0, spin: 6, squeal: 0 };
+  const VIEWS = { whole: [[0.42, 0.40, -0.81], [0, 0.18, -0.08], 0.48], brake: [[0.42, 0.40, -0.81], [0, 0.18, -0.08], 0.48], pressure: [[0.30, 0.36, -0.88], [0, 0.234, -0.109], 0.46], clamp: [[0.32, 0.095, -0.025], [0, 0.135, -0.035], 0.095], vents: [[0.25, -0.92, -0.30], [0, -0.146, 0], 0.075], wear: [[-0.0926, -0.0207, -0.0120], [-0.0636, 0.1253, -0.0175], 0.05], apart: [[0.55, 0.35, 0.76], [0, 0.15, -0.02], 0.62], parts: [[0.42, 0.40, -0.81], [0, 0.18, -0.08], 0.5] };
+  PARTS.forEach(P => VIEWS['p_' + P.k] = P.view);
+  const cutEl = document.getElementById('cut'), expEl = document.getElementById('exp');
+  const setGhostV = v => { ghostV = v; cutEl.value = v; const b = document.getElementById('seeB'); if (b) b.classList.toggle('on', v > 0.5); };
+  function layout() {
+    const w = innerWidth, h = innerHeight; const a = document.getElementById('info').getBoundingClientRect(), b = document.getElementById('ui').getBoundingClientRect();
+    return w > 800 ? { L: a.right + 10, R: b.left - 10, T: 10, B: h - 10, w, h } : { L: 0, R: w, T: a.bottom - 8, B: b.top + 6, w, h };
+  }
+  function pose(k) {
+    const [d, t, sz0] = VIEWS[k]; const lo = layout(); const sz = sz0 * (lo.w > 800 && sz0 < 0.15 ? 1.4 : 1);
+    const fw = Math.max(0.3, (lo.R - lo.L) / lo.w), fh = Math.max(0.3, (lo.B - lo.T) / lo.h), tan = Math.tan(15 * Math.PI / 180);
+    const dist = Math.max(sz / (2 * tan * fh), sz * 0.95 / (2 * tan * camera.aspect * fw));
+    camera.setViewOffset(lo.w, lo.h, -((lo.L + lo.R) / 2 - lo.w / 2), -((lo.T + lo.B) / 2 - lo.h / 2), lo.w, lo.h);
+    const T = new THREE.Vector3(...t); return [new THREE.Vector3(...d).normalize().multiplyScalar(dist).add(T), T];
+  }
+  function go(k, now) { const [p, t] = pose(k); if (now) { camera.position.copy(p); controls.target.copy(t); controls.update(); fly = null; } else fly = { from: camera.position.clone(), fromT: controls.target.clone(), to: p, toT: t, k: 0 }; }
+  const say = t => { document.querySelector('#info h1').textContent = t[0]; document.getElementById('ptxt').textContent = t[1]; document.getElementById('psrc').textContent = t[2]; };
+  const stepsOff = () => document.querySelectorAll('#steps button').forEach(b => b.classList.remove('on'));
+  const pname = document.getElementById('pname'), ptag = document.getElementById('ptag'), dotsEl = document.getElementById('dots');
+  function setMode(m, now) {
+    mode = m; document.querySelectorAll('#steps button').forEach(b => b.classList.toggle('on', b.dataset.s === m));
+    document.body.classList.toggle('parts', m === 'parts');
+    sel = -1; highlight(null); hlK = 0;
+    say(m === 'wear' && wearOn ? TXT.worn : (TXT[m] || TXT.intro));
+    if (m === 'clamp' || m === 'wear' || m === 'parts') setGhostV(1); else setGhostV(0);
+    if (exp > 0) { exp = 0; expEl.value = 0; }
+    if (m === 'vents' && !wheelOn) toggleWheel();
+    if (m === 'parts') pname.textContent = 'Tap a number';
+    go(m, now);
+  }
+  function selectPart(i) {
+    if (mode !== 'parts') setMode('parts');
+    sel = (i + PARTS.length) % PARTS.length; const P = PARTS[sel];
+    say([(sel + 1) + '. ' + P.name, P.txt, P.src]); pname.textContent = (sel + 1) + ' / ' + PARTS.length + (innerWidth > 800 ? '' : ' · ' + P.name);
+    highlight(P.objs()); hlK = 1;
+    if (P.ghost !== undefined) setGhostV(P.ghost);
+    if (exp > 0) { exp = 0; expEl.value = 0; }
+    go('p_' + P.k);
+  }
+  const dots = PARTS.map((P, i) => { const d = document.createElement('button'); d.className = 'dot'; d.innerHTML = '<b>' + (i + 1) + '</b><span>' + P.name + '</span>'; d.setAttribute('aria-label', P.name); d.onclick = e => { e.stopPropagation(); selectPart(i); }; dotsEl.appendChild(d); return d; });
+  document.getElementById('pprev').onclick = () => selectPart(sel < 0 ? PARTS.length - 1 : sel - 1);
+  document.getElementById('pnext').onclick = () => selectPart(sel < 0 ? 0 : sel + 1);
+  document.getElementById('pclose').onclick = () => setMode('brake');
+  const SIDE = { disc: 'L', vanes: 'L', pads: 'L', tab: 'L', piston: 'L', boot: 'L', caliper: 'R', seal: 'R', pins: 'R', pedal: 'R', mc: 'L', line: 'R' };
+  const leadEl = document.getElementById('lead'); const NS = 'http://www.w3.org/2000/svg';
+  const leads = PARTS.map(() => { const g = document.createElementNS(NS, 'g'); const l = document.createElementNS(NS, 'line'); const c = document.createElementNS(NS, 'circle'); c.setAttribute('r', '2.6'); g.append(l, c); g.style.display = 'none'; leadEl.appendChild(g); return { g, l, c }; });
+  function placeDots() {
+    const show = mode === 'parts', w = innerWidth, h = innerHeight, lo = layout(); let tagOn = false;
+    const T = lo.T + 14, B = lo.B - 14, L = lo.L + 8, R = lo.R - 8;
+    const pts = PARTS.map(P => { const v = partScreen(P); return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, ok: v.z <= 1 }; });
+    const hideAll = i => { dots[i].style.display = 'none'; leads[i].g.style.display = 'none'; };
+    if (!show) { PARTS.forEach((_, i) => hideAll(i)); ptag.style.display = 'none'; return; }
+    if (sel < 0 && exp === 0) { // overview: labeled callouts in two columns, with leader lines
+      dots.forEach((d, i) => { if (!d.classList.contains('pill')) { d.className = 'dot pill ' + SIDE[PARTS[i].k]; d.style.display = 'flex'; } });
+      const inA = pts.filter(p => p.ok && p.x > L && p.x < R && p.y > T && p.y < B);
+      const minX = Math.min(...inA.map(p => p.x)), maxX = Math.max(...inA.map(p => p.x));
+      const gap = Math.min(70, Math.max(26, (R - L) * 0.08));
+      const pw = sd => Math.max(0, ...PARTS.map((P, i) => SIDE[P.k] === sd ? (dots[i].offsetWidth || 120) : 0));
+      const colX = { L: Math.max(L + 4 + pw('L'), minX - gap), R: Math.min(R - 4 - pw('R'), maxX + gap) };
+      for (const sd of ['L', 'R']) {
+        const ids = PARTS.map((P, i) => i).filter(i => SIDE[PARTS[i].k] === sd && pts[i].ok).sort((i, j) => pts[i].y - pts[j].y);
+        const step = 30, ys = ids.map(i => pts[i].y);
+        for (let k = 0; k < ys.length; k++) ys[k] = Math.max(ys[k], k ? ys[k - 1] + step : T);
+        for (let k = ys.length - 1; k >= 0; k--) ys[k] = Math.min(ys[k], k < ys.length - 1 ? ys[k + 1] - step : B);
+        ids.forEach((i, k) => { const d = dots[i], p = pts[i]; d.className = 'dot pill ' + sd; d.style.display = 'flex'; d.style.left = colX[sd].toFixed(1) + 'px'; d.style.top = ys[k].toFixed(1) + 'px';
+          const ld = leads[i]; ld.g.style.display = ''; ld.l.setAttribute('x1', colX[sd]); ld.l.setAttribute('y1', ys[k]); ld.l.setAttribute('x2', p.x); ld.l.setAttribute('y2', p.y); ld.c.setAttribute('cx', p.x); ld.c.setAttribute('cy', p.y); });
+      }
+      PARTS.forEach((P, i) => { if (!pts[i].ok) hideAll(i); });
+      ptag.style.display = 'none'; return;
+    }
+    // zoomed on one part (or pulled apart): numbered dots on the parts, the selected one first, no overlaps
+    const order = PARTS.map((_, i) => i).sort((i, j) => (j === sel) - (i === sel)); const placed = []; let tr = null; const md = w > 800 ? 36 : 30;
+    for (const i of order) { const d = dots[i], p = pts[i]; leads[i].g.style.display = 'none';
+      if (!p.ok || p.x < Math.max(L, 18) || p.x > Math.min(R, w - 18) || p.y < T + 14 || p.y > Math.min(B, h - 14) || placed.some(q => Math.hypot(q.x - p.x, q.y - p.y) < md) || (tr && p.x > tr[0] - 16 && p.x < tr[1] + 16 && p.y > tr[2] - 16 && p.y < tr[3] + 16)) { d.style.display = 'none'; continue; }
+      placed.push(p); d.className = 'dot' + (i === sel ? ' sel' : ''); d.style.display = 'flex'; d.style.left = p.x.toFixed(1) + 'px'; d.style.top = p.y.toFixed(1) + 'px';
+      if (i === sel) { tagOn = true; ptag.textContent = PARTS[i].name; ptag.style.left = p.x.toFixed(1) + 'px'; ptag.style.top = p.y.toFixed(1) + 'px'; const lf = p.x > (L + R) * 0.6; ptag.style.transform = lf ? 'translate(calc(-100% - 18px),-50%)' : 'translate(18px,-50%)'; ptag.style.display = 'block'; const tw = ptag.offsetWidth, th = ptag.offsetHeight; tr = lf ? [p.x - 18 - tw, p.x - 18, p.y - th / 2, p.y + th / 2] : [p.x + 18, p.x + 18 + tw, p.y - th / 2, p.y + th / 2]; } }
+    ptag.style.display = tagOn ? 'block' : 'none';
+  }
+  // NEW / WORN label next to the wear tab
+  function placeWearLabel() {
+    const el = lbEls[0]; const on = (mode === 'wear' || (mode === 'parts' && sel >= 0 && PARTS[sel].k === 'tab')) && exp === 0;
+    if (!on) { el.style.display = 'none'; return; }
+    const v = partScreen(PARTS[7]); const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight;
+    const worn = cur.wear > 0.97; const [a, b, c] = worn ? ['WORN', 'tab touches the disc', '#FFD21F'] : cur.wear < 0.03 ? ['NEW', 'tab clear of the disc', '#35D6FF'] : ['WEARING', 'pad getting thinner', '#e4e7ec'];
+    const k = a + b; if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = a + '<small>' + b + '</small>'; el.style.borderColor = el.style.color = c; }
+    el.style.display = 'block'; el.style.left = Math.max(80, Math.min(innerWidth - 80, x)) + 'px'; el.style.top = (y + 46) + 'px';
+  }
+  // tap a part on the model to select it
+  const ray = new THREE.Raycaster(), _pm = new THREE.Vector2(); let down = null;
+  applyState(0);
+  const meshPart = new Map(); PARTS.forEach((P, i) => (P.objs() || []).forEach(ob => ob && ob.traverse(o => { if (o.isMesh && !o.userData.stencil) meshPart.set(o, i); })));
+  const shown = o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
+  renderer.domElement.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
+  renderer.domElement.addEventListener('pointerup', e => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) { down = null; return; } down = null;
+    _pm.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(_pm, camera);
+    for (const hit of ray.intersectObjects(scene.children, true)) { if (!hit.object.visible || hit.object.userData.stencil || waves.includes(hit.object)) continue; const m = hit.object.material; if (m && m.transparent && m.opacity < 0.3) continue; const i = meshPart.get(hit.object); if (i !== undefined && shown(hit.object)) { selectPart(i); return; } }
+  });
+  document.querySelectorAll('#steps button').forEach(b => b.onclick = () => setMode(b.dataset.s));
+  const pressB = document.getElementById('press'), wearB = document.getElementById('wearB'), spinB = document.getElementById('spin');
+  const seeB = document.getElementById('seeB'), apartB = document.getElementById('apartB');
+  const SL = { brake: ['Brake', 'Brake'], pressure: ['Pressure', 'Pedal'], clamp: ['Clamp', 'Clamp'], vents: ['Vented disc', 'Vents'], wear: ['Wear tab', 'Tab'], parts: ['12 parts', 'Parts'] };
+  function labels() {
+    const sm = innerWidth <= 800 ? 1 : 0;
+    document.querySelectorAll('#steps button').forEach(b => b.textContent = SL[b.dataset.s][sm]);
+    pressB.textContent = held ? 'Let go' : ['Press the brake', 'Press'][sm];
+    wearB.textContent = wearOn ? 'New pads' : ['Wear the pads', 'Wear pads'][sm];
+    spinB.textContent = wheelOn ? ['Stop wheel', 'Stop'][sm] : ['Spin wheel', 'Spin'][sm];
+    seeB.classList.toggle('on', ghostV > 0.5); apartB.classList.toggle('on', exp > 0); apartB.textContent = exp > 0 ? 'Back' : 'Apart';
+  }
+  pressB.onclick = () => { held = !held; pressB.classList.toggle('on', held); labels(); };
+  wearB.onclick = () => { wearOn = !wearOn; wearB.classList.toggle('on', wearOn); if (mode !== 'wear') setMode('wear'); else say(wearOn ? TXT.worn : TXT.wear); if (!wheelOn) toggleWheel(); labels(); };
+  function toggleWheel() { wheelOn = !wheelOn; labels(); }
+  seeB.onclick = () => { setGhostV(ghostV > 0.5 ? 0 : 1); labels(); };
+  apartB.onclick = () => { const v = exp > 0 ? 0 : 1; expEl.value = v; expEl.oninput({ target: expEl }); labels(); };
+  spinB.onclick = toggleWheel;
+  cutEl.oninput = e => ghostV = +e.target.value;
+  expEl.oninput = e => { const v = +e.target.value; if (exp === 0 && v > 0) { stepsOff(); document.body.classList.remove('parts'); sel = -1; highlight(null); hlK = 0; mode = 'apart'; say(TXT.apart); go('apart'); } if (v === 0 && exp > 0) setMode('brake'); exp = v; };
+  controls.addEventListener('start', () => fly = null);
+  say(TXT.intro);
+  labels();
+  go('whole', true);
+  const clock = new THREE.Clock(); let tNow = 0;
+  renderer.setAnimationLoop(() => {
+    const dtRaw = clock.getDelta(), dt = Math.min(dtRaw, 0.05); tNow += dt;
+    const pumpMode = (mode === 'pressure' || mode === 'clamp' || (mode === 'parts' && sel >= 0 && PARTS[sel].pump)) && !held;
+    if (pumpMode) tPump += dt; else tPump = 0;
+    const tp = held ? 1 : pumpMode ? 0.5 - 0.5 * Math.cos(tPump * 1.7) : 0;
+    const tx = mode === 'pressure' || (mode === 'parts' && sel >= 0 && PARTS[sel].xray) ? 1 : 0;
+    const ts = wheelOn ? 6 * (1 - 0.92 * cur.press) : 0;
+    const sqMode = mode === 'wear' || mode === 'brake' || (mode === 'parts' && sel >= 0 && PARTS[sel].k === 'tab');
+    const tq = sqMode && cur.wear > 0.95 && cur.spin > 0.6 ? 1 : 0;
+    const K = (a, b, r) => a + (b - a) * Math.min(1, dt * r);
+    cur.press = K(cur.press, tp, pumpMode ? 20 : 4); cur.wear = K(cur.wear, wearOn ? 1 : 0, 1.4); cur.ghost = K(cur.ghost, ghostV, 6); cur.xray = K(cur.xray, tx, 4); cur.spin = K(cur.spin, ts, 1.6); cur.squeal = K(cur.squeal, tq, 5);
+    expS += (exp - expS) * Math.min(1, dt * 8);
+    S.press = cur.press; S.wear = cur.wear; S.ghost = cur.ghost * (1 - Math.min(1, expS * 3)); S.xray = cur.xray; S.spin = cur.spin; S.squeal = cur.squeal * (1 - Math.min(1, expS * 3)); S.exp = expS * 0.6; S.cut = 0; S.heat = 0;
+    S.hideCal = expS < 0.01 && (mode === 'wear' || (mode === 'parts' && sel >= 0 && PARTS[sel].k === 'tab')) ? 1 : 0;
+    S.ang -= dt * S.spin;
+    if (fly) { fly.k = Math.min(1, fly.k + Math.min(dtRaw, 0.25) * 1.2); const u = ease(fly.k); camera.position.lerpVectors(fly.from, fly.to, u); controls.target.lerpVectors(fly.fromT, fly.toT, u); if (fly.k >= 1) fly = null; }
+    controls.update(); camera.updateMatrixWorld();
+    applyState(tNow);
+    dashTex.offset.x -= dt * 2.2 * Math.max(0, S.press - 0.02) * (pumpMode || held ? 1 : 0);
+    placeDots(); placeWearLabel(); pulseHL(tNow);
+    renderer.render(scene, camera);
+  });
+  addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); labels(); go(VIEWS[mode] ? mode : 'whole', true); });
+  window.ready = true;
+} else {
+  window.ready = true;
+}
+</script>
+</body>
+</html>
